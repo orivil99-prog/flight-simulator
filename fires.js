@@ -18,8 +18,8 @@ window.createFires = function createFires(parts) {
     reach: [14, 8], water: 0.1      // how near the water must land, metres (more for a big fire), and how much one blob puts out
   };
   const TEXT = {
-    first: 'הבניין עולה באש! מטוס הכיבוי מהחנות יכול לכבות אותו', spread: 'האש התפשטה לבניין ליד', cost: 'שריפה',
-    out: 'כיבית שריפה', all: 'כל השריפות כובו!'
+    first: tr`הבניין עולה באש! מטוס הכיבוי מהחנות יכול לכבות אותו`, spread: tr`האש התפשטה לבניין ליד`, cost: tr`שריפה`,
+    out: tr`כיבית שריפה`, all: tr`כל השריפות כובו!`
   };
   const FLAMES = 30, SMOKES = 38, EACH = FLAMES + SMOKES, MARKS = 40;
   const between = (a, b) => a + Math.random() * (b - a), vector = () => new THREE.Vector3();

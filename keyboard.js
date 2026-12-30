@@ -6,8 +6,8 @@ window.createKeyboard = function createKeyboard() {
   const OTHER = Object.fromEntries(PAIRS.flatMap(([a, b]) => [[a, b], [b, a]]));
   // In the texts the keys are written as {W}, {S}, {down}, {arrows}, {turns}. Left: normal, right: for Roi.
   const NAMES = {
-    W: ['W', 'חץ למעלה'], S: ['S', 'חץ למטה'],
-    down: ['חץ למטה', 'S'], arrows: ['חצים', 'W A S D'], turns: ['A ו־D', 'חץ שמאלה וחץ ימינה']
+    W: ['W', tr`חץ למעלה`], S: ['S', tr`חץ למטה`],
+    down: [tr`חץ למטה`, 'S'], arrows: [tr`חצים`, 'W A S D'], turns: [tr`A ו־D`, tr`חץ שמאלה וחץ ימינה`]
   };
   let swapped = false;
   try { swapped = localStorage.getItem(PLACE) === 'roi'; } catch { /* not saved */ }

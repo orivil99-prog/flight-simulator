@@ -7,8 +7,8 @@ window.createPause = function createPause(parts) {
   const enemies = document.createElement('button'); enemies.id = 'pause-danger'; enemies.type = 'button'; roi.after(enemies); // see threat.js
   let open = false;
   function draw() {
-    mute.textContent = sound.muted ? 'הסאונד כבוי (M)' : 'הסאונד פועל (M)';
-    roi.textContent = keyboard.swapped ? 'מקלדת לרואי: פועלת (K)' : 'מקלדת לרואי: כבויה (K)';
+    mute.textContent = sound.muted ? tr`הסאונד כבוי (M)` : tr`הסאונד פועל (M)`;
+    roi.textContent = keyboard.swapped ? tr`מקלדת לרואי: פועלת (K)` : tr`מקלדת לרואי: כבויה (K)`;
     roi.setAttribute('aria-pressed', keyboard.swapped);
     enemies.textContent = `${threat.words} (O)`; enemies.dataset.mode = threat.mode;
     volume.value = Math.round(sound.volume * 100);

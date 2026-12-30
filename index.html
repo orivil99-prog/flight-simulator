@@ -249,7 +249,20 @@
   #turbo[data-state=on] i { background: #ff9a2e; }
   #turbo[data-state=empty] i { background: #e2483d; }
   #turbo[data-state=empty] span::after { content: ' - נטען מחדש'; }
+  [lang=en] #turbo[data-state=empty] span::after { content: ' - loading'; }
+  [lang=fr] #turbo[data-state=empty] span::after { content: ' - recharge'; }
   body:not(.heli) .heli-only { display: none; }
+  :is(#pause, #friends, #language).languages, :is(#pause, #friends) .languages { display: flex; flex-direction: row; gap: 6px; }
+  #friends-inside:not([hidden]) ~ .languages { display: none; }
+  :is(#pause, #friends, #language) button[lang] { flex: 1; margin: 0; padding: 6px 10px; border: 0; border-radius: 6px; background: rgba(255, 255, 255, .14); color: #fff; font: 15px Arial, sans-serif; cursor: pointer; }
+  :is(#pause, #friends, #language) button[lang][aria-pressed=true] { background: #ffd21a; color: #10202e; font-weight: bold; }
+  :is(#pause, #friends, #language) button[lang]:hover:not([aria-pressed=true]) { background: rgba(255, 255, 255, .28); }
+  #language { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); padding: 6px; border-radius: 8px; background: rgba(10, 25, 40, .62); }
+  #language[hidden] { display: none; }
+  /* English and French are written from left to right, and the bars fill in the same way. */
+  .ltr :is(#missiles, #fuel, #life, #pods, #battle, #tank, #turbo) i { transform-origin: left; }
+  .ltr #friends-big { margin-right: 0; text-indent: .16em; }
+  .ltr #lock text { direction: ltr; text-anchor: start; }
 </style>
 </head>
 <body>
@@ -346,6 +359,8 @@
       <footer><span id="shop-hint"></span><span id="shop-reset"></span></footer>
     </main>
   </div>
+  <script src="words.js"></script>
+  <script src="language.js"></script>
   <script src="lib/three.js"></script>
   <script src="atmosphere.js"></script>
   <script src="clouds.js"></script>

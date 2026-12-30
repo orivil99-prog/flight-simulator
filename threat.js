@@ -31,9 +31,9 @@ window.createThreat = function createThreat(parts) {
     hard: { hurts: 1.5, wait: 0.7, star: 40, first: 12 }, weak: 0.5   // weak: planes without weapons are hit less
   };
   const TEXT = {
-    come: 'צייד בדרך אליך! פונים חזק כדי להתחמק, או מפילים אותו', hunter: 'צייד', missile: 'טיל בדרך אליך! לפנות חזק', flares: 'טיל בדרך אליך! X משחרר נורים', repaired: 'המטוס תוקן',
-    by: { hunter: 'צייד הפיל אותך', boat: 'הסירות הפילו אותך', ship: 'האונייה הפילה אותך', missile: 'טיל של האונייה פגע בך' },
-    mode: { calm: 'אויבים: טיסה רגועה', normal: 'אויבים: רגיל', hard: 'אויבים: קשה' }
+    come: tr`צייד בדרך אליך! פונים חזק כדי להתחמק, או מפילים אותו`, hunter: tr`צייד`, missile: tr`טיל בדרך אליך! לפנות חזק`, flares: tr`טיל בדרך אליך! X משחרר נורים`, repaired: tr`המטוס תוקן`,
+    by: { hunter: tr`צייד הפיל אותך`, boat: tr`הסירות הפילו אותך`, ship: tr`האונייה הפילה אותך`, missile: tr`טיל של האונייה פגע בך` },
+    mode: { calm: tr`אויבים: טיסה רגועה`, normal: tr`אויבים: רגיל`, hard: tr`אויבים: קשה` }
   };
   const PLACE = 'flight-simulator-danger', MODES = ['normal', 'hard', 'calm'], MOST = 150;
   const { clamp, damp, randFloat: between, degToRad } = THREE.MathUtils, vector = () => new THREE.Vector3();
@@ -405,13 +405,13 @@ window.createThreat = function createThreat(parts) {
   }
 
   // ---------- On the screen ----------
-  const make = (id, html = '') => { const e = document.createElement('div'); e.id = id; e.dir = 'rtl'; e.hidden = true; e.innerHTML = html; document.getElementById('turbo').after(e); return e; };
-  const box = make('life', '<section><span>חיים</span><b></b></section><div><i></i></div>'), red = make('sting'), warning = make('alarm'), arrows = [0, 1, 2, 3].map(() => { const e = document.createElement('div'); e.className = 'shooter'; e.hidden = true; box.after(e); return e; });
+  const make = (id, html = '') => { const e = document.createElement('div'); e.id = id; e.dir = language.dir; e.hidden = true; e.innerHTML = html; document.getElementById('turbo').after(e); return e; };
+  const box = make('life', `<section><span>${tr`חיים`}</span><b></b></section><div><i></i></div>`), red = make('sting'), warning = make('alarm'), arrows = [0, 1, 2, 3].map(() => { const e = document.createElement('div'); e.className = 'shooter'; e.hidden = true; box.after(e); return e; });
   const bar = box.querySelector('i'), sky = box.querySelector('b'); let written = -1; warning.setAttribute('role', 'alert'); red.hidden = false;
   function show() {
     const active = on(), stars = active ? star() : 0;
     if (box.hidden === active) box.hidden = !active;
-    if (stars !== written) { written = stars; sky.innerHTML = '★'.repeat(stars) + `<s>${'★'.repeat(5 - stars)}</s>`; box.title = `סכנה ${stars} מתוך 5`; }
+    if (stars !== written) { written = stars; sky.innerHTML = '★'.repeat(stars) + `<s>${'★'.repeat(5 - stars)}</s>`; box.title = tr`סכנה ${stars} מתוך 5`; }
     bar.style.transform = `scaleX(${(Math.max(0, health) / SETTINGS.health).toFixed(3)})`; box.dataset.state = health <= 30 ? 'low' : 'ok';
     red.style.opacity = active ? Math.max(0, 0.5 * (1 - (clock - hurtAt) / 0.6)) : 0;
     const chased = active && !flight.crashed && missiles.flying.some((m) => m.enemy && m.target === self && !m.gone);

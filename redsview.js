@@ -17,17 +17,17 @@ window.createRedsView = function createRedsView(parts) {
     sum: 0.7                                         // hits within this many seconds are written together
   };
   const TEXT = {
-    where: { north: 'בצפון', middle: 'במרכז', south: 'בדרום' },
-    wave: (n, where, ship) => `גל ${n}: האדומים באים מהים, ${where}${ship ? '. הפעם עם אונייה!' : ''}`,
-    landed: 'סירה הגיעה לחוף! עוצרים את האדומים עם המקלע (Q)',
-    ship: 'האונייה תשלח סירות עד שתטבע. צריך כמה טילים (F)',
-    through: 'אדום נכנס לעיר!',
-    stopped: 'הגל נעצר! אף אחד לא נכנס לעיר', over: (n) => `הגל נגמר. נכנסו לעיר: ${n}`,
-    bonus: 'בונוס על גל שלם', one: 'אדום נעצר', many: (n) => `${n} אדומים נעצרו`,
-    kinds: { raft: 'סירה מהירה', boat: 'סירה גדולה', ship: 'אונייה' },
-    short: { raft: 'סירה', boat: 'סירה גדולה', ship: 'אונייה' }, group: (n) => (n > 1 ? `${n} פולשים` : 'פולש'),
-    soon: ({ wave, wait }) => `גל ${wave + 1} מהים בעוד <b>${Math.floor(Math.ceil(wait) / 60)}:${String(Math.ceil(wait) % 60).padStart(2, '0')}</b>`,
-    box: ({ wave, left, through }) => `גל <b>${wave}</b> · אדומים <b>${left}</b> · נכנסו <b>${through}</b>`
+    where: { north: tr`בצפון`, middle: tr`במרכז`, south: tr`בדרום` },
+    wave: (n, where, ship) => tr`גל ${n}: האדומים באים מהים, ${where}${ship ? tr`. הפעם עם אונייה!` : ''}`,
+    landed: tr`סירה הגיעה לחוף! עוצרים את האדומים עם המקלע (Q)`,
+    ship: tr`האונייה תשלח סירות עד שתטבע. צריך כמה טילים (F)`,
+    through: tr`אדום נכנס לעיר!`,
+    stopped: tr`הגל נעצר! אף אחד לא נכנס לעיר`, over: (n) => tr`הגל נגמר. נכנסו לעיר: ${n}`,
+    bonus: tr`בונוס על גל שלם`, one: tr`אדום נעצר`, many: (n) => tr`${n} אדומים נעצרו`,
+    kinds: { raft: tr`סירה מהירה`, boat: tr`סירה גדולה`, ship: tr`אונייה` },
+    short: { raft: tr`סירה`, boat: tr`סירה גדולה`, ship: tr`אונייה` }, group: (n) => (n > 1 ? tr`${n} פולשים` : tr`פולש`),
+    soon: ({ wave, wait }) => tr`גל ${wave + 1} מהים בעוד <b>${Math.floor(Math.ceil(wait) / 60)}:${String(Math.ceil(wait) % 60).padStart(2, '0')}</b>`,
+    box: ({ wave, left, through }) => tr`גל <b>${wave}</b> · אדומים <b>${left}</b> · נכנסו <b>${through}</b>`
   };
   const vector = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -294,7 +294,7 @@ window.createRedsView = function createRedsView(parts) {
   // When the nearest one is not in the picture, its sign waits at the edge with an arrow.
   const signs = [], holder = document.getElementById('marks'), seen = vector();
   function sign(i) {
-    if (!signs[i]) { const box = document.createElement('div'); box.innerHTML = '<i></i><span dir="rtl"></span>'; holder.append(box); signs[i] = { box, arrow: box.firstChild, text: box.lastChild, words: '' }; }
+    if (!signs[i]) { const box = document.createElement('div'); box.innerHTML = `<i></i><span dir="${language.dir}"></span>`; holder.append(box); signs[i] = { box, arrow: box.firstChild, text: box.lastChild, words: '' }; }
     return signs[i];
   }
   function mark(camera, hidden) {
@@ -302,7 +302,7 @@ window.createRedsView = function createRedsView(parts) {
     if (!hidden) {
       for (const b of reds.targets) things.push({ at: vector(b.position.x, reds.SETTINGS.kinds[b.kind].high + 4, b.position.z), name: TEXT.short[b.kind] });
       const groups = new Map();
-      for (const d of others()) things.push({ at: vector(d.position.x, d.position.y + 8, d.position.z), name: d.hunter ? 'צייד' : 'כטב"ם' });
+      for (const d of others()) things.push({ at: vector(d.position.x, d.position.y + 8, d.position.z), name: d.hunter ? tr`צייד` : tr`כטב"ם` });
       for (const p of reds.people) {
         if (p.state !== 'run' && p.state !== 'jump' || p.leaving) continue;
         const g = groups.get(p.zone) || { at: vector(), n: 0 };
@@ -324,7 +324,7 @@ window.createRedsView = function createRedsView(parts) {
         const a = behind ? Math.sign(side || 1) * Math.PI / 2 : Math.atan2(side, height); // behind me: turn left or right
         x = innerWidth * (0.5 + 0.3 * Math.sin(a)); y = innerHeight * (0.4 - 0.2 * Math.cos(a)); turn = a;
       }
-      const s = sign(used++), words = `${t.name} · ${t.far < 1000 ? `${Math.round(t.far / 10) * 10} מ'` : `${(t.far / 1000).toFixed(1)} ק"מ`}`;
+      const s = sign(used++), words = `${t.name} · ${t.far < 1000 ? tr`${Math.round(t.far / 10) * 10} מ'` : tr`${(t.far / 1000).toFixed(1)} ק"מ`}`;
       if (s.words !== words) s.text.textContent = s.words = words;
       const covered = labels.some(([u, v]) => Math.abs(u - x) < 125 && Math.abs(v - y) < 24);   // boats side by side: one label
       s.text.hidden = covered; if (!covered) labels.push([x, y]);

@@ -5,8 +5,8 @@ window.createTanker = function createTanker(parts) {
   const { plane, flight, landing, missiles, explosion, fires, sound, city, camera, settings } = parts;
   const { damp, clamp, degToRad } = THREE.MathUtils;
   const TEXT = {
-    empty: 'אין מים. טסים נמוך מעל הים או הירקון כדי למלא', full: 'המיכל מלא. F שופך את המים על האש', filling: (n) => `ממלא מים ${n}%`,
-    ground: 'שופכים מים רק באוויר', noGun: 'במטוס הכיבוי אין מקלע. F שופך מים', hard: 'הפגיעה במים הייתה חזקה מדי', wheels: 'נגעת במים עם גלגלים פתוחים', lower: 'עוד קצת יותר נמוך כדי למלא מים'
+    empty: tr`אין מים. טסים נמוך מעל הים או הירקון כדי למלא`, full: tr`המיכל מלא. F שופך את המים על האש`, filling: (n) => tr`ממלא מים ${n}%`,
+    ground: tr`שופכים מים רק באוויר`, noGun: tr`במטוס הכיבוי אין מקלע. F שופך מים`, hard: tr`הפגיעה במים הייתה חזקה מדי`, wheels: tr`נגעת במים עם גלגלים פתוחים`, lower: tr`עוד קצת יותר נמוך כדי למלא מים`
   };
   // How water falls: the air stops it quickly to the front, and it falls up to FALL metres per second.
   const SLOW = 0.9, HOLD = 0.3, FALL = 34, LONGEST = 9, CARDS = 2700, BLOBS = 360; // BLOBS: parts of a full tank

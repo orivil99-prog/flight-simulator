@@ -16,7 +16,7 @@ window.createMoney = function createMoney(plane) {
     pause: 0.8,                     // a longer pause starts again, seconds
     steady: { roll: 0.5, pitch: 0.4 } // upside down counts only while the plane turns slower than this
   };
-  const NAMES = { drone: 'פגיעה בכטב"ם', second: 'טיסה הפוכה', loop: 'סלטה', roll: 'בורג' };
+  const NAMES = { drone: tr`פגיעה בכטב"ם`, second: tr`טיסה הפוכה`, loop: tr`סלטה`, roll: tr`בורג` };
   const PLACE = 'flight-simulator-money';
 
   // ---------- The wallet, kept in the browser ----------
@@ -53,7 +53,7 @@ window.createMoney = function createMoney(plane) {
     return prize;
   }
   function write(note, kind, sum, times) {
-    note.box.textContent = `${NAMES[kind]} \u2066+$${sum}\u2069${times > 1 ? `  קומבו \u2066×${times}\u2069` : ''}`;
+    note.box.textContent = `${NAMES[kind]} \u2066+$${sum}\u2069${times > 1 ? tr`  קומבו \u2066×${times}\u2069` : ''}`;
     note.age = 0; notes.add(note);
     if (!note.box.isConnected) list.append(note.box);
   }

@@ -15,8 +15,8 @@ window.createGunship = function createGunship(parts) {
     flares: { count: 12, burn: 3.4, fool: 2.2, near: 1600 }
   };
   const TEXT = {
-    only: 'הרקטות הן רק במסוק התקיפה', empty: 'הרקטות נגמרו. נוחתים בשדה התעופה כדי למלא', wait: 'הרקטות נטענות',
-    flares: 'נורים!', cooling: (s) => `הנורים מוכנים בעוד ${s} שניות`
+    only: tr`הרקטות הן רק במסוק התקיפה`, empty: tr`הרקטות נגמרו. נוחתים בשדה התעופה כדי למלא`, wait: tr`הרקטות נטענות`,
+    flares: tr`נורים!`, cooling: (s) => tr`הנורים מוכנים בעוד ${s} שניות`
   };
   const { degToRad, radToDeg, clamp } = THREE.MathUtils, MOST = 72;
   const vector = () => new THREE.Vector3(), quaternion = () => new THREE.Quaternion();
@@ -223,15 +223,15 @@ window.createGunship = function createGunship(parts) {
   }
 
   // ---------- On the screen ----------
-  const box = document.createElement('div'); box.id = 'pods'; box.dir = 'rtl'; box.hidden = true;
-  box.innerHTML = '<section><span>רקטות <b>C</b></span><b></b></section><div><i></i></div><section><span>נורים <b>X</b></span><b></b></section><div><i></i></div>';
+  const box = document.createElement('div'); box.id = 'pods'; box.dir = language.dir; box.hidden = true;
+  box.innerHTML = `<section><span>${tr`רקטות`} <b>C</b></span><b></b></section><div><i></i></div><section><span>${tr`נורים`} <b>X</b></span><b></b></section><div><i></i></div>`;
   const sight = document.createElement('div'); sight.id = 'sight'; sight.hidden = true;
   document.getElementById('missiles').after(box, sight);
   const [count, state] = box.querySelectorAll('section > b'), [bar, bar2] = box.querySelectorAll('i');
   function draw() {
     const on = armed(); if (box.hidden === on) box.hidden = !on;
     if (!on) return;
-    const { rockets, flares: own } = spec(), words = `${stock * rockets.count}|${cool > 0 ? Math.ceil(cool) : 'מוכנים'}`;
+    const { rockets, flares: own } = spec(), words = `${stock * rockets.count}|${cool > 0 ? Math.ceil(cool) : tr`מוכנים`}`;
     if (words !== told) { told = words; [count.textContent, state.textContent] = words.split('|'); box.dataset.state = stock ? 'ok' : 'none'; }
     bar.style.transform = `scaleX(${(stock ? 1 - reload / rockets.reload : 0).toFixed(3)})`; bar2.style.transform = `scaleX(${(1 - cool / own).toFixed(3)})`;
   }

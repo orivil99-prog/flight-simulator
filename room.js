@@ -20,11 +20,11 @@ window.createRoom = function createRoom(parts) {
   };
   const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ', NAME = 'flight-simulator-name', ROOM = 'flight-simulator-room';
   const TEXT = {
-    code: 'קוד של חדר הוא ארבע אותיות באנגלית', none: (code) => `לא נמצא חדר ${code}. כדאי לבדוק את הקוד, ושהחלון של מי שפתח את החדר עדיין פתוח`,
-    full: 'החדר מלא: יש בו כבר ארבעה שחקנים', wire: 'הדפדפן הזה לא תומך במשחק עם חברים. כדאי לנסות Chrome או Edge',
-    off: 'אין חיבור לשרת. כדאי לבדוק את האינטרנט ולנסות שוב', connecting: 'מתחבר לשרת...', broken: 'החיבור נותק. מתחברים שוב...', back: 'החיבור חזר',
-    invite: (code, link) => `בואו לטוס איתי מעל תל אביב! ✈️\nקוד החדר: ${code}\n${link}\n(צריך מחשב עם מקלדת)`,
-    looking: 'מחפש את החדר...', here: (name) => `${name} בחדר`, away: (name) => `${name} יצא מהחדר`
+    code: tr`קוד של חדר הוא ארבע אותיות באנגלית`, none: (code) => tr`לא נמצא חדר ${code}. כדאי לבדוק את הקוד, ושהחלון של מי שפתח את החדר עדיין פתוח`,
+    full: tr`החדר מלא: יש בו כבר ארבעה שחקנים`, wire: tr`הדפדפן הזה לא תומך במשחק עם חברים. כדאי לנסות Chrome או Edge`,
+    off: tr`אין חיבור לשרת. כדאי לבדוק את האינטרנט ולנסות שוב`, connecting: tr`מתחבר לשרת...`, broken: tr`החיבור נותק. מתחברים שוב...`, back: tr`החיבור חזר`,
+    invite: (code, link) => tr`בואו לטוס איתי מעל תל אביב! ✈️\nקוד החדר: ${code}\n${link}\n(צריך מחשב עם מקלדת)`,
+    looking: tr`מחפש את החדר...`, here: (name) => tr`${name} בחדר`, away: (name) => tr`${name} יצא מהחדר`
   };
   const now = () => performance.now() / 1000;
   const random = (length, letters) => Array.from({ length }, () => letters[Math.floor(Math.random() * letters.length)]).join('');
@@ -40,7 +40,7 @@ window.createRoom = function createRoom(parts) {
   const color = (who) => SETTINGS.colors[Math.max(0, ids().indexOf(who)) % SETTINGS.colors.length];
   // Two players with the same name get a number.
   function nameOf(who) {
-    const base = (one) => (one === id ? myName() : players.get(one)?.name) || 'טייס', name = base(who);
+    const base = (one) => (one === id ? myName() : players.get(one)?.name) || tr`טייס`, name = base(who);
     const same = ids().filter((one) => base(one) === name);
     return same.length > 1 ? `${name} ${same.indexOf(who) + 1}` : name;
   }
@@ -85,7 +85,7 @@ window.createRoom = function createRoom(parts) {
     warn(why); draw();
   }
   // The host chooses the game: a dogfight, or defending the city together.
-  const GAMES = { duel: ['קרב אוויר', 'כל אחד לעצמו: ראשון ל־10 הפלות, או מי שמוביל אחרי 8 דקות', 'להתחיל קרב', 'קרב נוסף'], guard: ['הגנה משותפת', 'קבוצה אחת נגד האדומים: לעצור 5 גלים של סירות וכטב"מים, לפני ש־40 נכנסים לעיר. כטב"ם שמגיע נחשב כמו 3', 'להתחיל להגן', 'להגן שוב'] };
+  const GAMES = { duel: [tr`קרב אוויר`, tr`כל אחד לעצמו: ראשון ל־10 הפלות, או מי שמוביל אחרי 8 דקות`, tr`להתחיל קרב`, tr`קרב נוסף`], guard: [tr`הגנה משותפת`, tr`קבוצה אחת נגד האדומים: לעצור 5 גלים של סירות וכטב"מים, לפני ש־40 נכנסים לעיר. כטב"ם שמגיע נחשב כמו 3`, tr`להתחיל להגן`, tr`להגן שוב`] };
   function choose(wanted, mine = true) {
     if (!Object.hasOwn(GAMES, wanted) || wanted === game || state === 'flying' || (mine && host !== id)) return;
     battle().forget(); game = wanted; battle().forget(); over = 0;
@@ -182,16 +182,16 @@ window.createRoom = function createRoom(parts) {
     door.hidden = !out; inside.hidden = out; crew.hidden = out;
     if (out) { names = ''; return; }
     bigCode.textContent = code; find('whatsapp').href = 'https://wa.me/?text=' + encodeURIComponent(TEXT.invite(code, link()));
-    rows(list, (who) => [PLANES[who === id ? plane() : players.get(who).plane].name, who === host && 'פתח את החדר', who === id && 'אני'].filter(Boolean).join(' · '));
+    rows(list, (who) => [PLANES[who === id ? plane() : players.get(who).plane].name, who === host && tr`פתח את החדר`, who === id && tr`אני`].filter(Boolean).join(' · '));
     const result = state === 'lobby' ? battle().results() : null, table = find('results');
     table.hidden = !result; if (result) score(table, result);
     startButton.textContent = GAMES[game][result ? 3 : 2];
     for (const button of find('games').children) { button.setAttribute('aria-pressed', button.dataset.game === game); button.disabled = !mine || state !== 'lobby'; }
     find('about').textContent = GAMES[game][1];
     startButton.hidden = state !== 'lobby' || !mine; startButton.disabled = !players.size || !net.ready;
-    waiting.textContent = state === 'flying' ? 'המשחק מתנהל עכשיו' : !mine ? 'מחכים שמי שפתח את החדר יתחיל' : players.size ? '' : 'מחכים לחברים. שולחים להם את הקוד או את הקישור';
+    waiting.textContent = state === 'flying' ? tr`המשחק מתנהל עכשיו` : !mine ? tr`מחכים שמי שפתח את החדר יתחיל` : players.size ? '' : tr`מחכים לחברים. שולחים להם את הקוד או את הקישור`;
     waiting.hidden = !waiting.textContent;
-    find('back').textContent = state === 'flying' ? 'חזרה לטיסה (Esc)' : 'לטוס לבד בינתיים (Esc)';
+    find('back').textContent = state === 'flying' ? tr`חזרה לטיסה (Esc)` : tr`לטוס לבד בינתיים (Esc)`;
     crewList(parts.status);
   }
   function score(table, { title, note, list: places }) {
@@ -211,7 +211,7 @@ window.createRoom = function createRoom(parts) {
     const words = JSON.stringify(ids().map((who) => [who, nameOf(who), status(who)]));
     if (words === names) return;
     names = words; const title = document.createElement('p'), items = document.createElement('ul');
-    title.textContent = `חדר ${code}`; rows(items, status); crew.replaceChildren(title, items);
+    title.textContent = tr`חדר ${code}`; rows(items, status); crew.replaceChildren(title, items);
   }
   function toggle(on = !open) {
     open = on; box.hidden = !on;
@@ -234,8 +234,8 @@ window.createRoom = function createRoom(parts) {
   find('close').addEventListener('click', () => toggle(false));
   copy.addEventListener('click', async () => {
     const url = link(), field = find('link');
-    try { await navigator.clipboard.writeText(url); copy.textContent = 'הקישור הועתק'; } catch { field.hidden = false; field.value = url; field.select(); }
-    setTimeout(() => { copy.textContent = 'העתקת קישור'; }, 2000);
+    try { await navigator.clipboard.writeText(url); copy.textContent = tr`הקישור הועתק`; } catch { field.hidden = false; field.value = url; field.select(); }
+    setTimeout(() => { copy.textContent = tr`העתקת קישור`; }, 2000);
   });
   function key(event) { if (event.code === 'Escape' && !event.repeat) { event.preventDefault(); toggle(false); } }
 

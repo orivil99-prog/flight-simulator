@@ -134,7 +134,7 @@ window.createAim = function createAim(camera, plane, hits) {
     dot.setAttribute('r', state === 'locked' ? 5.5 : state === 'closing' ? 3 + 2.5 * Math.min(1, time / closing) : 2.5);
     const ending = state === 'locked' && of('lock') - time < SETTINGS.warn;
     lock.style.opacity = ending && blink % 0.2 < 0.09 ? 0.25 : 1;
-    const words = target ? `${(target.position.distanceTo(plane.position) / 1000).toFixed(1)} ק"מ` : '';
+    const words = target ? tr`${(target.position.distanceTo(plane.position) / 1000).toFixed(1)} ק"מ` : '';
     if (text.textContent !== words) text.textContent = words;
   }
 

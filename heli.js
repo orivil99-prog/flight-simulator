@@ -5,9 +5,9 @@ window.createHelicopter = function createHelicopter(parts) {
   const { plane, flight, forward, before, landing, turbo, explosion, city, airport, settings } = parts;
   const { damp, clamp, degToRad } = THREE.MathUtils;
   const TEXT = {
-    tricks: 'X עם חץ עושה תרגיל: {arrows}, וגם {turns}', low: 'נמוך מדי לתרגיל', roll: 'בורג', loop: 'סלטה לאחור', flip: 'סלטה קדימה', spin: 'סיבוב חד לאחור',
-    level: 'המסוק היה נטוי מדי', first: '{arrows}: תנועה לכל כיוון. {turns}: סיבוב. עוזבים הכול, והמסוק מרחף במקום',
-    landed: 'נחתת. עומדים כאן כדי לתדלק ולמלא תחמושת'
+    tricks: tr`X עם חץ עושה תרגיל: {arrows}, וגם {turns}`, low: tr`נמוך מדי לתרגיל`, roll: tr`בורג`, loop: tr`סלטה לאחור`, flip: tr`סלטה קדימה`, spin: tr`סיבוב חד לאחור`,
+    level: tr`המסוק היה נטוי מדי`, first: tr`{arrows}: תנועה לכל כיוון. {turns}: סיבוב. עוזבים הכול, והמסוק מרחף במקום`,
+    landed: tr`נחתת. עומדים כאן כדי לתדלק ולמלא תחמושת`
   };
   // What moves: metres per second to the front, to the right and up. power: 0 = the rotor rests, 1 = it can lift.
   const state = { front: 0, side: 0, up: 0, turn: 0, heading: 0, pitch: 0, bank: 0, power: 0, taught: false };

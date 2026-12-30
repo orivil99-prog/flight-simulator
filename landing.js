@@ -5,17 +5,17 @@ window.createLanding = function createLanding(parts) {
   const { plane, flight, airport, turbo, missiles, gun, explosion, gear, speed, scene, sun, fly, keyboard, water, SETTINGS } = parts;
   const { damp, clamp, degToRad } = THREE.MathUtils;
   const TEXT = {
-    gear: { up: 'סגורים', moving: 'בתנועה', down: 'פתוחים', fixed: 'קבועים', skids: 'מגלשיים' },
-    tooFast: (most) => `מהר מדי לפתיחת הגלגלים. צריך להאט מתחת ל־${most} קמ"ש`, fixedGear: 'במטוס הזה הגלגלים תמיד פתוחים', wheeled: 'הגלגלים של המסוק הזה קבועים', skids: 'למסוק אין גלגלים, הוא נוחת על מגלשיים', fullHeli: 'הכול מלא. להמראה מחזיקים {W}', emptyHeli: 'הדלק נגמר. המסוק יורד לאט, צריך לנחות בשדה התעופה', onGround: 'על הקרקע הגלגלים נשארים פתוחים',
-    noFire: 'אי אפשר לירות על הקרקע', gearUp: 'הגלגלים סגורים. G פותח אותם',
-    low: 'הדלק נמוך. צריך לנחות בשדה התעופה ולתדלק', critical: 'הדלק כמעט נגמר!', empty: 'הדלק נגמר. אפשר לגלוש עד שדה התעופה',
-    stuck: 'הדלק נגמר מחוץ למסלול. R מתחיל טיסה חדשה', full: 'הכול מלא. להמראה מחזיקים {W}, ואז {down}',
-    start: 'להמראה: מחזיקים {W}', lift: 'עכשיו {down}, והמטוס ממריא', fold: 'G סוגר את הגלגלים',
-    bulletsLow: (n) => `נשארו ${n} כדורים`, bulletsEmpty: 'נגמרו הכדורים. ממלאים בשדה התעופה',
-    filling: (fuel, missiles, bullets, water) => [water && `ממלא מים ${water}`, fuel && `מתדלק ${fuel}`, missiles && `טוען טילים ${missiles}`, bullets && `טוען כדורים ${bullets}`].filter(Boolean).join('  •  '),
-    brake: '{S} בולם. עוצרים כאן כדי לתדלק ולמלא טילים',
-    stockLow: 'נשארו 2 טילים', stockEmpty: 'נגמרו הטילים. צריך לנחות בשדה התעופה ולמלא',
-    crash: { gear: 'הגלגלים לא היו פתוחים', fast: 'המהירות הייתה גבוהה מדי לנחיתה', steep: 'הנחיתה הייתה חזקה מדי', level: 'הכנפיים לא היו ישרות', place: 'נגעת בקרקע מחוץ לשדה התעופה', field: 'יצאת משטח שדה התעופה' }
+    gear: { up: tr`סגורים`, moving: tr`בתנועה`, down: tr`פתוחים`, fixed: tr`קבועים`, skids: tr`מגלשיים` },
+    tooFast: (most) => tr`מהר מדי לפתיחת הגלגלים. צריך להאט מתחת ל־${most} קמ"ש`, fixedGear: tr`במטוס הזה הגלגלים תמיד פתוחים`, wheeled: tr`הגלגלים של המסוק הזה קבועים`, skids: tr`למסוק אין גלגלים, הוא נוחת על מגלשיים`, fullHeli: tr`הכול מלא. להמראה מחזיקים {W}`, emptyHeli: tr`הדלק נגמר. המסוק יורד לאט, צריך לנחות בשדה התעופה`, onGround: tr`על הקרקע הגלגלים נשארים פתוחים`,
+    noFire: tr`אי אפשר לירות על הקרקע`, gearUp: tr`הגלגלים סגורים. G פותח אותם`,
+    low: tr`הדלק נמוך. צריך לנחות בשדה התעופה ולתדלק`, critical: tr`הדלק כמעט נגמר!`, empty: tr`הדלק נגמר. אפשר לגלוש עד שדה התעופה`,
+    stuck: tr`הדלק נגמר מחוץ למסלול. R מתחיל טיסה חדשה`, full: tr`הכול מלא. להמראה מחזיקים {W}, ואז {down}`,
+    start: tr`להמראה: מחזיקים {W}`, lift: tr`עכשיו {down}, והמטוס ממריא`, fold: tr`G סוגר את הגלגלים`,
+    bulletsLow: (n) => tr`נשארו ${n} כדורים`, bulletsEmpty: tr`נגמרו הכדורים. ממלאים בשדה התעופה`,
+    filling: (fuel, missiles, bullets, water) => [water && tr`ממלא מים ${water}`, fuel && tr`מתדלק ${fuel}`, missiles && tr`טוען טילים ${missiles}`, bullets && tr`טוען כדורים ${bullets}`].filter(Boolean).join('  •  '),
+    brake: tr`{S} בולם. עוצרים כאן כדי לתדלק ולמלא טילים`,
+    stockLow: tr`נשארו 2 טילים`, stockEmpty: tr`נגמרו הטילים. צריך לנחות בשדה התעופה ולמלא`,
+    crash: { gear: tr`הגלגלים לא היו פתוחים`, fast: tr`המהירות הייתה גבוהה מדי לנחיתה`, steep: tr`הנחיתה הייתה חזקה מדי`, level: tr`הכנפיים לא היו ישרות`, place: tr`נגעת בקרקע מחוץ לשדה התעופה`, field: tr`יצאת משטח שדה התעופה` }
   };
 
   let sinkBefore = 0, fuel = 1, wanted = 0, out = 0, grounded = false, pull = Infinity;

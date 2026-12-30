@@ -93,9 +93,9 @@ window.createRadar = function createRadar(airport) {
     g.font = '10px Consolas, monospace'; g.textBaseline = 'middle'; g.fillStyle = TEXT; g.textAlign = 'left';
     g.fillText(km(range / 2), R / 2 * 0.72 + 3, R / 2 * 0.72 + 3);
     g.textAlign = 'right';
-    g.direction = 'rtl'; g.fillText(km(range) + ' ק"מ', R * 0.72 - 2, R * 0.72 - 5); g.direction = 'ltr';
+    g.direction = language.dir; g.fillText(tr`${km(range)} ק"מ`, R * 0.72 - 2, R * 0.72 - 5); g.direction = 'ltr';
     g.textAlign = 'center'; g.font = 'bold 12px Consolas, monospace';
-    g.fillStyle = '#fff'; g.fillText('צ', -Math.sin(heading) * (R + 6), -Math.cos(heading) * (R + 6));
+    g.fillStyle = '#fff'; g.fillText(tr`צ`, -Math.sin(heading) * (R + 6), -Math.cos(heading) * (R + 6));
 
     // The airport: a small runway in its real direction, or a mark on the edge, always with the distance.
     {

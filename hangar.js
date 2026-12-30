@@ -8,13 +8,13 @@
 // ground: replaces parts of LANDING (see landing.js). stats: the bars in the shop, 0 to 1.
 window.PLANES = {
   jet: {
-    name: 'המטוס הראשון', price: 0, about: 'המטוס שאיתו התחלת. מאוזן ומתאים לכל דבר', stats: [0.6, 0.5, 0.4],
+    name: tr`המטוס הראשון`, price: 0, about: tr`המטוס שאיתו התחלת. מאוזן ומתאים לכל דבר`, stats: [0.6, 0.5, 0.4],
     max: 900, turbo: 1400, turboPush: 0.8, stall: 162, push: 0.5, pitch: 0.8, roll: 1.6, yaw: 0.35, turn: 0.45,
     stock: 1, reload: 1, bullets: 500, guns: [1.5, -0.12, -1.5], missiles: [2.7, -0.75, 0.2],
     size: 1, wide: 2, eye: [0, 0.95, -1.75], cabin: { nose: 0xfcc800 }, dial: [1400, 200], flames: [[0, 0, 4.15, 1]], voice: {}, ground: {}
   },
   biplane: {
-    name: 'דו־כנפי', price: 400, about: 'קטן, איטי ונחמד. ממריא ונוחת כמעט בכל מקום בשדה. פעלולים משלמים פי 1.5', stats: [0.2, 0.65, 0.2],
+    name: tr`דו־כנפי`, price: 400, about: tr`קטן, איטי ונחמד. ממריא ונוחת כמעט בכל מקום בשדה. פעלולים משלמים פי 1.5`, stats: [0.2, 0.65, 0.2],
     max: 380, turbo: 480, turboPush: 0.6, stall: 76, push: 0.7, pitch: 1.1, roll: 1.9, yaw: 0.55, turn: 0.6,
     stock: 0.5, reload: 1, bullets: 400, guns: [0.4, 0.62, -2.4], missiles: [1.7, -0.75, -0.6], stunts: 1.5,
     size: 0.85, wide: 1.8, eye: [0, 1.0, 0.3], cabin: { nose: 0x1f4f8f, propeller: 2 }, dial: [600, 100], flames: [],
@@ -25,7 +25,7 @@ window.PLANES = {
     }
   },
   stunt: {
-    name: 'מטוס פעלולים', price: 1200, about: 'מסתובב הכי מהר. פעלולים משלמים כפול, והטורבו משאיר שובל עשן צבעוני', stats: [0.32, 1, 0.1],
+    name: tr`מטוס פעלולים`, price: 1200, about: tr`מסתובב הכי מהר. פעלולים משלמים כפול, והטורבו משאיר שובל עשן צבעוני`, stats: [0.32, 1, 0.1],
     max: 520, turbo: 680, turboPush: 0.8, stall: 95, push: 0.9, pitch: 1.55, roll: 4.2, yaw: 0.6, turn: 0.5,
     stock: 0.25, reload: 1, bullets: 250, guns: [1.3, -0.12, -1.4], missiles: [1.5, -0.6, -0.4], stunts: 2, smoke: [0, 0.05, 3.9],
     size: 0.8, wide: 1.7, eye: [0, 0.75, 0.2], cabin: { nose: 0xd3202a, propeller: 3 }, dial: [800, 100], flames: [],
@@ -36,7 +36,7 @@ window.PLANES = {
     }
   },
   airliner: {
-    name: 'מטוס נוסעים', price: 2500, about: 'גדול וכבד, בלי נשק. הנוסעים משלמים על טיסה מעל העיר ועל נחיתה רכה', stats: [0.55, 0.15, 0],
+    name: tr`מטוס נוסעים`, price: 2500, about: tr`גדול וכבד, בלי נשק. הנוסעים משלמים על טיסה מעל העיר ועל נחיתה רכה`, stats: [0.55, 0.15, 0],
     max: 850, turbo: 980, turboPush: 0.4, stall: 185, push: 0.32, pitch: 0.38, roll: 0.62, yaw: 0.18, turn: 0.42,
     stock: 0, reload: 1, bullets: 0, guns: [1, 0, 0], missiles: [1, 0, 0],
     passengers: { shortest: 3, longest: 30, each: 15, soft: 100, sink: 2.5, bank: 50 }, // km, km, dollars for each km, dollars, m/s, degrees
@@ -48,7 +48,7 @@ window.PLANES = {
     }
   },
   fighter: {
-    name: 'מטוס קרב', price: 4000, about: 'המהיר מכולם: שני מנועים, טורבו חזק, פי 1.5 טילים והרבה כדורים', stats: [1, 0.75, 0.6],
+    name: tr`מטוס קרב`, price: 4000, about: tr`המהיר מכולם: שני מנועים, טורבו חזק, פי 1.5 טילים והרבה כדורים`, stats: [1, 0.75, 0.6],
     max: 1200, turbo: 1950, turboPush: 1, stall: 170, push: 0.6, pitch: 1.05, roll: 2.6, yaw: 0.42, turn: 0.52,
     stock: 1.5, reload: 0.75, bullets: 900, guns: [1.75, 0.02, -2.6], missiles: [2.6, -0.7, 0.6],
     size: 1.35, wide: 2.4, eye: [0, 1.05, -4.7], cabin: { nose: 0x434d57 }, dial: [2000, 400], flames: [[-0.74, 0, 7.15, 1.35], [0.74, 0, 7.15, 1.35]],
@@ -59,7 +59,7 @@ window.PLANES = {
     }
   },
   stealth: {
-    name: 'החמקן', price: 6000, about: 'כנף שחורה ענקית. פי 2.5 טילים וטעינה כפולה במהירות, אבל פונה לאט', stats: [0.7, 0.3, 1],
+    name: tr`החמקן`, price: 6000, about: tr`כנף שחורה ענקית. פי 2.5 טילים וטעינה כפולה במהירות, אבל פונה לאט`, stats: [0.7, 0.3, 1],
     max: 1000, turbo: 1300, turboPush: 0.6, stall: 165, push: 0.42, pitch: 0.6, roll: 1.1, yaw: 0.28, turn: 0.45,
     stock: 2.5, reload: 0.5, bullets: 500, guns: [2.2, -0.05, -3.6], missiles: [1.6, -0.85, 0],
     size: 1.75, wide: 3, eye: [0, 1.15, -3.5], cabin: { nose: 0x24282d }, dial: [1400, 200], flames: [[-2.75, 0.2, 2.9, 0.75], [2.75, 0.2, 2.9, 0.75]],
@@ -70,7 +70,7 @@ window.PLANES = {
     }
   },
   heli: {
-    name: 'מסוק', price: 2000, about: 'ממריא ישר למעלה, מרחף במקום, פונה חד וצולל. X עם חץ עושה סלטות ובורג', stats: [0.15, 1, 0.2],
+    name: tr`מסוק`, price: 2000, about: tr`ממריא ישר למעלה, מרחף במקום, פונה חד וצולל. X עם חץ עושה סלטות ובורג`, stats: [0.15, 1, 0.2],
     max: 250, turbo: 380, turboPush: 1, stall: 0, push: 0.5, pitch: 0, roll: 0, yaw: 0, turn: 0,
     stock: 0.5, reload: 1, bullets: 700, help: 4.5, guns: [0.07, -1.05, -3.95], missiles: [1.7, -0.8, -0.8],
     // front, back, side, boost (turbo), up, down, fall (no fuel), bump (a wall is only touched), soft (last metre before landing): m/s. turn: radians per second.
@@ -84,7 +84,7 @@ window.PLANES = {
     ground: { fuel: { minutes: 8, turbo: 2 }, gear: { rest: 1.8, mainAt: 0, fixed: true, drag: 0, side: 1.2 }, landing: { fastest: 45, sink: 5, bank: 12, bounce: 3 }, ground: { takeoff: 9999, noseUp: 9999 } }
   },
   tanker: {
-    name: 'מטוס כיבוי', price: 1500, about: 'ממלא מים בטיסה נמוכה מעל הים או הירקון ושופך אותם על שריפות. כל שריפה שכבתה משלמת. בלי נשק', stats: [0.22, 0.4, 0],
+    name: tr`מטוס כיבוי`, price: 1500, about: tr`ממלא מים בטיסה נמוכה מעל הים או הירקון ושופך אותם על שריפות. כל שריפה שכבתה משלמת. בלי נשק`, stats: [0.22, 0.4, 0],
     max: 420, turbo: 520, turboPush: 0.5, stall: 105, push: 0.5, pitch: 0.75, roll: 1.25, yaw: 0.4, turn: 0.6,
     stock: 0, reload: 1, bullets: 0, guns: [1, 0, 0], missiles: [1, 0, 0],
     // drop: seconds until a full tank is empty. least: a short press. fill, airport: seconds to fill it.
@@ -99,7 +99,7 @@ window.PLANES = {
     }
   },
   unicorn: {
-    name: 'חד־קרן', price: 5000, about: 'הטורבו שלו הוא קשת בענן, והקרן יורה כוכבים וניצוצות. דוהר על המסלול. פעלולים משלמים פי 1.5', stats: [0.75, 0.85, 0.6],
+    name: tr`חד־קרן`, price: 5000, about: tr`הטורבו שלו הוא קשת בענן, והקרן יורה כוכבים וניצוצות. דוהר על המסלול. פעלולים משלמים פי 1.5`, stats: [0.75, 0.85, 0.6],
     max: 1000, turbo: 1600, turboPush: 1, stall: 130, push: 0.65, pitch: 1.2, roll: 3, yaw: 0.5, turn: 0.52,
     stock: 1.5, reload: 0.75, bullets: 900, guns: [0, 2.3, -4.85], missiles: [0, 2.3, -5.2], stunts: 1.5,
     magic: true, rainbow: [0, 0.18, 2.25],                          // magic: stars and confetti, see rainbow.js. rainbow: where it comes out
@@ -111,7 +111,7 @@ window.PLANES = {
     }
   },
   gunship: {
-    name: 'מסוק תקיפה', price: 4500, about: 'התותח מסתובב לבד אל המטרה. C יורה 8 רקטות, X משחרר נורים. חזק ומשוריין, פונה קצת לאט יותר', stats: [0.25, 0.75, 0.8],
+    name: tr`מסוק תקיפה`, price: 4500, about: tr`התותח מסתובב לבד אל המטרה. C יורה 8 רקטות, X משחרר נורים. חזק ומשוריין, פונה קצת לאט יותר`, stats: [0.25, 0.75, 0.8],
     max: 300, turbo: 460, turboPush: 1, stall: 0, push: 0.5, pitch: 0, roll: 0, yaw: 0, turn: 0,
     stock: 0.5, ready: 2, reload: 1.8, heavy: 110, bullets: 300, help: 4.5, guns: [0, -1.2, -5], missiles: [2.35, -0.85, -0.9], armor: 0.65,
     // The gun: bullets a second, how many normal bullets one counts for, where it turns, how long it is, and how far it turns to the sides, up and down (degrees).
@@ -131,8 +131,8 @@ window.createHangar = function createHangar(parts) {
   const { plane, jet, dress, flight, landing, missiles, gun, turbo, views, sound, money, explosion, fly, LANDING, airport, copter, tanker, fires, newJet } = parts;
   const PLACE = 'flight-simulator-planes', IDS = Object.keys(PLANES), { damp } = THREE.MathUtils;
   const TEXT = {
-    unarmed: 'במטוס הנוסעים אין נשק', boarded: 'הנוסעים עלו. טיסה רגועה ונחיתה רכה משלמות יותר', wild: 'הנוסעים מבקשים לטוס רגוע',
-    enough: 'הנוסעים ראו את כל העיר. אפשר לחזור ולנחות', paid: 'הנוסעים נחתו', short: 'הטיסה הייתה קצרה מדי, והנוסעים לא שילמו'
+    unarmed: tr`במטוס הנוסעים אין נשק`, boarded: tr`הנוסעים עלו. טיסה רגועה ונחיתה רכה משלמות יותר`, wild: tr`הנוסעים מבקשים לטוס רגוע`,
+    enough: tr`הנוסעים ראו את כל העיר. אפשר לחזור ולנחות`, paid: tr`הנוסעים נחתו`, short: tr`הטיסה הייתה קצרה מדי, והנוסעים לא שילמו`
   };
   const models = createModels(plane.userData.workshop);
 
@@ -246,7 +246,7 @@ window.createHangar = function createHangar(parts) {
       if (trip.km < rule.shortest) landing.say(TEXT.short, 4);
       else {
         money.pay(TEXT.paid, Math.round(Math.min(trip.km, rule.longest) * rule.each * trip.calm));
-        if (landing.sink <= rule.sink) money.pay('בונוס נחיתה רכה', rule.soft);
+        if (landing.sink <= rule.sink) money.pay(tr`בונוס נחיתה רכה`, rule.soft);
       }
       trip = null;
     }

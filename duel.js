@@ -20,9 +20,9 @@ window.createDuel = function createDuel(parts) {
     prize: 150, win: 300               // dollars
   };
   const TEXT = {
-    begin: 'קרב! ראשון ל־10 הפלות מנצח', unarmed: 'במטוס הזה אין נשק. אפשר רק לברוח, או לנחות ולהחליף מטוס', missile: 'טיל בדרך אליך! לפנות חזק', flares: 'טיל בדרך אליך! X משחרר נורים', repaired: 'המטוס תוקן',
-    twice: 'ללחוץ R שוב כדי לוותר ולחזור לקרב', fell: (who) => `${who} הפיל אותך`, crashed: 'התרסקת', gaveUp: 'ויתרת', hit: 'התנגשת במטוס',
-    down: (a, b) => `${a} הפיל את ${b}`, alone: (who) => `${who} התרסק`, prize: (who) => `הפלת את ${who}`, won: 'ניצחת בקרב', winner: (who) => `${who} ניצח!`, me: 'ניצחת!', even: 'תיקו!'
+    begin: tr`קרב! ראשון ל־10 הפלות מנצח`, unarmed: tr`במטוס הזה אין נשק. אפשר רק לברוח, או לנחות ולהחליף מטוס`, missile: tr`טיל בדרך אליך! לפנות חזק`, flares: tr`טיל בדרך אליך! X משחרר נורים`, repaired: tr`המטוס תוקן`,
+    twice: tr`ללחוץ R שוב כדי לוותר ולחזור לקרב`, fell: (who) => tr`${who} הפיל אותך`, crashed: tr`התרסקת`, gaveUp: tr`ויתרת`, hit: tr`התנגשת במטוס`,
+    down: (a, b) => tr`${a} הפיל את ${b}`, alone: (who) => tr`${who} התרסק`, prize: (who) => tr`הפלת את ${who}`, won: tr`ניצחת בקרב`, winner: (who) => tr`${who} ניצח!`, me: tr`ניצחת!`, even: tr`תיקו!`
   };
   const vector = () => new THREE.Vector3(), now = () => performance.now() / 1000;
   const { clamp } = THREE.MathUtils;
@@ -88,10 +88,10 @@ window.createDuel = function createDuel(parts) {
     const me = mine(), by = last && now() - last.at < SETTINGS.credit && room.ids().includes(last.from) ? last.from : '';
     me.deaths++; if (by) me.killed[by] = (me.killed[by] || 0) + 1;
     dead = SETTINGS.back; health = 0; reason = why || TEXT.crashed; asked = -1e6;
-    if (by && why !== TEXT.fell(room.nameOf(by))) reason += `. ההפלה של ${room.nameOf(by)}`;
+    if (by && why !== TEXT.fell(room.nameOf(by))) reason += tr`. ההפלה של ${room.nameOf(by)}`;
     told(); mates.say(false); show();
   }
-  const told = () => { message.textContent = `${reason}. חוזרים לקרב בעוד ${Math.max(1, Math.ceil(dead))}`; };
+  const told = () => { message.textContent = tr`${reason}. חוזרים לקרב בעוד ${Math.max(1, Math.ceil(dead))}`; };
   // The key R: in a battle there is no free new start.
   function again() {
     if (dead > 0) return;
@@ -143,7 +143,7 @@ window.createDuel = function createDuel(parts) {
     if (one.deaths > before.deaths) {
       const by = Object.keys(one.killed).find((who) => one.killed[who] > (before.killed[who] || 0));
       if (by === room.id) money.pay(TEXT.prize(one.name), SETTINGS.prize);
-      else if (on) landing.say(by ? TEXT.down(record(by).name || 'טייס', one.name) : TEXT.alone(one.name), 3);
+      else if (on) landing.say(by ? TEXT.down(record(by).name || tr`טייס`, one.name) : TEXT.alone(one.name), 3);
       show();
     }
     const mate = mates.get(id);
@@ -215,7 +215,7 @@ window.createDuel = function createDuel(parts) {
   }
   net.on('end', (d) => { if (d.r === round) finish(false); });
   function results() {
-    const list = [...scores].map(([id, { name, color, deaths }]) => ({ id, name: name || 'טייס', color, kills: kills(id), deaths, words: `${kills(id)} הפלות · נפל ${deaths}` })).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
+    const list = [...scores].map(([id, { name, color, deaths }]) => ({ id, name: name || tr`טייס`, color, kills: kills(id), deaths, words: tr`${kills(id)} הפלות · נפל ${deaths}` })).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
     if (!list.length) return null;
     const even = list.length > 1 && list[0].kills === list[1].kills && list[0].deaths === list[1].deaths;
     return { list, winner: even ? '' : list[0].id, title: even ? TEXT.even : list[0].id === room.id ? TEXT.me : TEXT.winner(list[0].name) };
@@ -233,14 +233,14 @@ window.createDuel = function createDuel(parts) {
     if (text !== written) { written = text; clock.textContent = text; }
     box.classList.toggle('late', seconds <= 30);
     bar.style.transform = `scaleX(${(health / SETTINGS.health).toFixed(3)})`; box.dataset.state = shield > 0 && !dead ? 'shield' : health <= 30 ? 'low' : 'ok';
-    const say = shield > 0 && !dead ? 'מוגן' : 'חיים'; if (words.textContent !== say) words.textContent = say;
+    const say = shield > 0 && !dead ? tr`מוגן` : tr`חיים`; if (words.textContent !== say) words.textContent = say;
     const chased = !dead && missiles.flying.some((m) => m.show && m.target === self && !m.gone);
     warning.hidden = !chased; if (chased) { const words = hangar.spec.flares ? TEXT.flares : TEXT.missile; if (warning.textContent !== words) warning.textContent = words; }
     if (chased && now() > beep) { beep = now() + 0.45; sound.play('warn', { onScreen: true, loud: 0.8 }); }
   }
 
   return {
-    SETTINGS, TEXT, foes, self, begin, fresh, put, fell, again, struck, launched, heard, news, update, finish, results, tracers, score: (id) => `${kills(id)} הפלות`, stop, forget, hello, past, learn, kills, hurt, get deaths() { return mine().deaths; },
+    SETTINGS, TEXT, foes, self, begin, fresh, put, fell, again, struck, launched, heard, news, update, finish, results, tracers, score: (id) => tr`${kills(id)} הפלות`, stop, forget, hello, past, learn, kills, hurt, get deaths() { return mine().deaths; },
     sync(seconds) { if (on && Number.isFinite(seconds) && Math.abs(seconds - left()) > 1.5) endAt = now() + clamp(seconds, 0, SETTINGS.minutes * 60); },
     get on() { return on; }, get round() { return round; }, get left() { return left(); }, get health() { return health; }, get shield() { return shield; }, get dead() { return dead > 0; }
   };

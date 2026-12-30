@@ -8,17 +8,17 @@ window.createShop = function createShop(parts) {
   // set: changes only the values in the settings of the missiles, the turbo or the radar.
   const carried = (n) => Math.round(n * hangar.spec.stock);          // every plane carries a different number
   const UPGRADES = [
-    { id: 'ammo', name: 'יותר טילים ברצף', levels: [1, 2, 3, 4, 6], prices: [300, 600, 1000, 1600],
-      say: (n) => (n > 1 ? `${n} טילים` : 'טיל אחד'), set: (n) => { missiles.SETTINGS.ammo = Math.max(n, hangar.spec.ready || 0); } },
-    { id: 'reload', name: 'טעינה מהירה', levels: [6, 4.5, 3.5, 2.5, 1.8], prices: [250, 500, 900, 1400],
-      say: (s) => `${s} שניות לטיל`, set: (s) => { missiles.SETTINGS.reload = s * hangar.spec.reload; } },
-    { id: 'turbo', name: 'טורבו ארוך', levels: [4, 5.5, 7, 9, 12], prices: [200, 400, 800, 1300],
-      say: (s) => `${s} שניות`, set: (s) => { turbo.SETTINGS.lasts = s; } },
-    { id: 'radar', name: 'מכ"ם משופר', prices: [250, 550, 1100],
+    { id: 'ammo', name: tr`יותר טילים ברצף`, levels: [1, 2, 3, 4, 6], prices: [300, 600, 1000, 1600],
+      say: (n) => (n > 1 ? tr`${n} טילים` : tr`טיל אחד`), set: (n) => { missiles.SETTINGS.ammo = Math.max(n, hangar.spec.ready || 0); } },
+    { id: 'reload', name: tr`טעינה מהירה`, levels: [6, 4.5, 3.5, 2.5, 1.8], prices: [250, 500, 900, 1400],
+      say: (s) => tr`${s} שניות לטיל`, set: (s) => { missiles.SETTINGS.reload = s * hangar.spec.reload; } },
+    { id: 'turbo', name: tr`טורבו ארוך`, levels: [4, 5.5, 7, 9, 12], prices: [200, 400, 800, 1300],
+      say: (s) => tr`${s} שניות`, set: (s) => { turbo.SETTINGS.lasts = s; } },
+    { id: 'radar', name: tr`מכ"ם משופר`, prices: [250, 550, 1100],
       levels: [{ range: 4000, sweep: 2 }, { range: 6000, sweep: 1.6 }, { range: 8000, sweep: 1.25 }, { range: 12000, sweep: 1, heights: true }],
-      say: ({ range, heights }) => `${range / 1000} ק"מ${heights ? ' + גבהים' : ''}`, set: ({ range, sweep, heights = false }) => Object.assign(radar.SETTINGS, { range, sweep, heights }) },
-    { id: 'stock', name: 'מלאי טילים גדול', levels: [8, 12, 16, 24, 36], prices: [250, 500, 900, 1500],
-      say: (n) => (carried(n) ? `${carried(n)} טילים על המטוס` : `${n} טילים (לא במטוס הזה)`), set: (n) => { missiles.SETTINGS.stock = carried(n); } }
+      say: ({ range, heights }) => tr`${range / 1000} ק"מ${heights ? tr` + גבהים` : ''}`, set: ({ range, sweep, heights = false }) => Object.assign(radar.SETTINGS, { range, sweep, heights }) },
+    { id: 'stock', name: tr`מלאי טילים גדול`, levels: [8, 12, 16, 24, 36], prices: [250, 500, 900, 1500],
+      say: (n) => (carried(n) ? tr`${carried(n)} טילים על המטוס` : tr`${n} טילים (לא במטוס הזה)`), set: (n) => { missiles.SETTINGS.stock = carried(n); } }
   ];
   const PLACE = 'flight-simulator-upgrades';
 
@@ -52,10 +52,10 @@ window.createShop = function createShop(parts) {
     UPGRADES.forEach((upgrade, i) => {
       const { steps, now, next, button } = cards[i], level = owned[upgrade.id], price = upgrade.prices[level], missing = price - money.amount;
       [...steps.children].forEach((step, k) => step.classList.toggle('have', k < level));
-      now.textContent = `עכשיו: ${upgrade.say(upgrade.levels[level])}`;
-      next.textContent = price === undefined ? 'אין יותר טוב מזה' : `הבא: ${upgrade.say(upgrade.levels[level + 1])}`;
+      now.textContent = tr`עכשיו: ${upgrade.say(upgrade.levels[level])}`;
+      next.textContent = price === undefined ? tr`אין יותר טוב מזה` : tr`הבא: ${upgrade.say(upgrade.levels[level + 1])}`;
       button.disabled = price === undefined || missing > 0;
-      button.textContent = price === undefined ? 'מקסימום' : missing > 0 ? `${dollars(price)} (חסר ${dollars(missing)})` : `קנייה ב־${dollars(price)}`;
+      button.textContent = price === undefined ? tr`מקסימום` : missing > 0 ? tr`${dollars(price)} (חסר ${dollars(missing)})` : tr`קנייה ב־${dollars(price)}`;
     });
     drawPlanes();
   }
@@ -76,20 +76,20 @@ window.createShop = function createShop(parts) {
     make('h2', card).textContent = `${i + 1}. ${spec.name}`;
     make('p', card, 'next').textContent = spec.about;
     const bars = make('div', card, 'stats');
-    ['מהירות', 'זריזות', 'טילים'].forEach((name, k) => { make('span', bars).textContent = name; make('i', make('b', bars)).style.width = `${spec.stats[k] * 100}%`; });
+    [tr`מהירות`, tr`זריזות`, tr`טילים`].forEach((name, k) => { make('span', bars).textContent = name; make('i', make('b', bars)).style.width = `${spec.stats[k] * 100}%`; });
     const button = make('button', card); button.type = 'button'; button.addEventListener('click', () => take(i));
     return { card, button };
   });
   function drawPlanes() {
     const here = landing.parked;
-    hint.textContent = page === 'upgrades' ? 'קונים עם העכבר או עם המקשים 1 עד 5. Tab עובר למטוסים'
-      : here ? `בוחרים עם העכבר או עם המקשים 1 עד 9 ו־0. Tab חוזר לשיפורים` : 'קונים ומחליפים מטוס רק בעמידה בשדה התעופה';
+    hint.textContent = page === 'upgrades' ? tr`קונים עם העכבר או עם המקשים 1 עד 5. Tab עובר למטוסים`
+      : here ? tr`בוחרים עם העכבר או עם המקשים 1 עד 9 ו־0. Tab חוזר לשיפורים` : tr`קונים ומחליפים מטוס רק בעמידה בשדה התעופה`;
     hint.classList.toggle('stop', page === 'planes' && !here);
     hangar.IDS.forEach((id, i) => {
       const { card, button } = hangarCards[i], { price } = PLANES[id], mine = hangar.owned(id), now = hangar.id === id, missing = price - money.amount;
       card.classList.toggle('now', now);
       button.disabled = now || !here || (!mine && missing > 0);
-      button.textContent = now ? 'המטוס שלך עכשיו' : mine ? (here ? 'לעלות על המטוס' : 'שלך. מחליפים בשדה התעופה') : missing > 0 ? `${dollars(price)} (חסר ${dollars(missing)})` : here ? `קנייה ב־${dollars(price)}` : `${dollars(price)}, רק בשדה התעופה`;
+      button.textContent = now ? tr`המטוס שלך עכשיו` : mine ? (here ? tr`לעלות על המטוס` : tr`שלך. מחליפים בשדה התעופה`) : missing > 0 ? tr`${dollars(price)} (חסר ${dollars(missing)})` : here ? tr`קנייה ב־${dollars(price)}` : tr`${dollars(price)}, רק בשדה התעופה`;
     });
   }
   function take(i) {
@@ -117,9 +117,9 @@ window.createShop = function createShop(parts) {
   function ask(on) {
     again.textContent = '';
     const button = (text, action) => { const b = make('button', again); b.type = 'button'; b.textContent = text; b.addEventListener('click', action); };
-    if (!on) { button('התחלה מחדש', () => ask(true)); return; }
-    make('span', again).textContent = 'למחוק את כל הכסף, השיפורים והמטוסים?';
-    button('כן, להתחיל מחדש', () => {
+    if (!on) { button(tr`התחלה מחדש`, () => ask(true)); return; }
+    make('span', again).textContent = tr`למחוק את כל הכסף, השיפורים והמטוסים?`;
+    button(tr`כן, להתחיל מחדש`, () => {
       money.change(-money.amount);
       for (const id in owned) owned[id] = 0;
       const changed = hangar.clear();
@@ -127,7 +127,7 @@ window.createShop = function createShop(parts) {
       if (changed) restart();                                       // back to the yellow jet, on the runway
       draw();
     });
-    button('לא', () => ask(false));
+    button(tr`לא`, () => ask(false));
   }
 
   let open = false;

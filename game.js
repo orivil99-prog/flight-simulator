@@ -56,9 +56,9 @@
     if (event.code === 'KeyR' && !(event.repeat && match() && match().on)) newFlight();
     if (event.repeat) return;                                      // holding a key counts once
     if (event.code === 'Escape') { keys.clear(); pause.toggle(true); return; }
-    if (event.code === 'KeyK') { keys.clear(); landing.say(keyboard.toggle() ? 'מקלדת לרואי פועלת: האותיות והחצים התחלפו' : 'מקלדת לרואי כבויה: המקשים חזרו לרגיל', 4); }
+    if (event.code === 'KeyK') { keys.clear(); landing.say(keyboard.toggle() ? tr`מקלדת לרואי פועלת: האותיות והחצים התחלפו` : tr`מקלדת לרואי כבויה: המקשים חזרו לרגיל`, 4); }
     if (event.code === 'KeyP' && room) { event.preventDefault(); keys.clear(); room.toggle(true); return; }
-    if (event.code === 'KeyM') landing.say(sound.toggle() ? 'הסאונד כבוי' : 'הסאונד פועל', 1.5);
+    if (event.code === 'KeyM') landing.say(sound.toggle() ? tr`הסאונד כבוי` : tr`הסאונד פועל`, 1.5);
     const unarmed = !hangar.spec.stock;
     if (unarmed && (event.code === 'KeyQ' || event.code === 'KeyF')) { // the firefighting plane drops water with F (see tanker.js)
       if (flight.crashed) return;
@@ -74,7 +74,7 @@
     if (event.code === 'KeyV') landing.say(views.next(), 1.5);
     if (event.code === 'KeyE') { keys.clear(); shop.toggle(true); }
     if (event.code === 'KeyT') aim.toggle();
-    if (event.code === 'KeyX' && !fly.heli && !flight.crashed) landing.say('התרגילים של X הם רק במסוק', 2);
+    if (event.code === 'KeyX' && !fly.heli && !flight.crashed) landing.say(tr`התרגילים של X הם רק במסוק`, 2);
     if (event.code === 'KeyC') gunship.press();                    // rockets (see gunship.js)
     if (event.code === 'KeyG' && !flight.crashed) landing.toggleGear();
     if (event.code === 'KeyF' && !flight.crashed) {
@@ -210,7 +210,7 @@
     explosion.start(plane.position, forward, flight.speed, withDrone);      // see explosion.js
     crashView.setFromEuler(euler.set(-0.24, Math.atan2(-forward.x, -forward.z), 0, 'YXZ'));
     euler.order = 'XYZ';
-    messageElement.textContent = `${withDrone ? 'התנגשת בכטב"ם' : why.trim() || 'התרסקת'}. R מתחיל טיסה חדשה`;
+    messageElement.textContent = tr`${withDrone ? tr`התנגשת בכטב"ם` : why.trim() || tr`התרסקת`}. R מתחיל טיסה חדשה`;
     if (match() && match().on) match().fell(why.trim());
   }
 
@@ -266,7 +266,7 @@
 
   // ---------- Screen text ----------
   const hudElement = document.getElementById('hud');
-  const [speedText, heightText, throttleText, gearText, gunText, fpsText] = ['מהירות', 'גובה', 'מנוע', 'גלגלים', 'מקלע', 'FPS'].map((name) => {
+  const [speedText, heightText, throttleText, gearText, gunText, fpsText] = [tr`מהירות`, tr`גובה`, tr`מנוע`, tr`גלגלים`, tr`מקלע`, 'FPS'].map((name) => {
     const label = document.createElement('span'), value = document.createElement('b');
     label.textContent = name; hudElement.append(label, value);
     return value;
@@ -278,11 +278,11 @@
     fps = frames * 1000 / (now - fpsStart);
     frames = 0;
     fpsStart = now;
-    speedText.textContent = `${Math.round(flight.crashed ? 0 : flight.speed * 3.6)} קמ"ש`;
-    heightText.textContent = `${Math.round(plane.position.y)} מ'`;
+    speedText.textContent = tr`${Math.round(flight.crashed ? 0 : flight.speed * 3.6)} קמ"ש`;
+    heightText.textContent = tr`${Math.round(plane.position.y)} מ'`;
     throttleText.textContent = `${Math.round(flight.throttle * 100)}%`;
     gearText.textContent = landing.TEXT.gear[fly.heli && !fly.heli.wheels ? 'skids' : LANDING.gear.fixed ? 'fixed' : landing.gearState()];
-    gunText.textContent = !gun.SETTINGS.ammo ? 'אין' : gun.ammo ? `${gun.ammo} כדורים` : 'ריק';
+    gunText.textContent = !gun.SETTINGS.ammo ? tr`אין` : gun.ammo ? tr`${gun.ammo} כדורים` : tr`ריק`;
     fpsText.textContent = Math.round(fps);
   }
 
@@ -341,10 +341,10 @@
     landing.update(dt);
     if (friends) drones.tick(dt); else drones.update(dt, plane.position);
     const rammed = !flight.crashed && drones.touched(planeBefore, plane.position, drones.SETTINGS.touch + (fly.wide - 2) * 2);
-    if (rammed) { if (rammed.hunter) threat.shot(rammed, false); else if (friends) shotDown(rammed); crash(true, 'התנגשת בכטב"ם'); }
+    if (rammed) { if (rammed.hunter) threat.shot(rammed, false); else if (friends) shotDown(rammed); crash(true, tr`התנגשת בכטב"ם`); }
     if (!friends) reds.update(dt); else { mates.report(dt); mates.update(dt); }
     const boat = !flight.crashed && plane.position.y < 40 && reds.hits(planeBefore, plane.position);
-    if (boat) crash(false, boat.boat.kind === 'ship' ? 'התנגשת באונייה' : 'התנגשת בסירה');
+    if (boat) crash(false, boat.boat.kind === 'ship' ? tr`התנגשת באונייה` : tr`התנגשת בסירה`);
     threat.update(dt);
     gunship.update(dt);
     for (const drone of missiles.update(dt)) shotDown(drone);
@@ -364,6 +364,7 @@
     if (friends) mates.mark();
     gunship.mark();
     threat.mark();
+    const corner = !landing.grounded || flight.speed > 3 || !!(room && room.flying); if (language.corner.hidden !== corner) language.corner.hidden = corner;
     drones.draw(camera, renderer.domElement.height);
     airport.update(camera, renderer.domElement.height, plane.position);
     aim.update(dt, forward, [...drones.list, ...reds.targets, ...foes.list], flight.crashed, missiles.flying);

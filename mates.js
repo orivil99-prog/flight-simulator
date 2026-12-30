@@ -15,7 +15,7 @@ window.createMates = function createMates(parts) {
     quiet: 5,                      // seconds without news: "disconnected"
     apart: 55                      // metres between the planes at the start
   };
-  const TEXT = { lost: 'מנותק', stopped: 'בהפסקה', crashed: 'התרסק', waiting: 'עוד לא טס' };
+  const TEXT = { lost: tr`מנותק`, stopped: tr`בהפסקה`, crashed: tr`התרסק`, waiting: tr`עוד לא טס` };
   const mates = new Map(), models = new Map();                      // models: built once, used again
 
   // ---------- What a plane looks like ----------
@@ -116,7 +116,7 @@ window.createMates = function createMates(parts) {
     let mate = mates.get(id);
     const now = performance.now();
     if (!mate) {
-      const tag = document.createElement('div'); tag.innerHTML = '<i></i><span dir="rtl"></span>'; tag.hidden = true; holder.append(tag);
+      const tag = document.createElement('div'); tag.innerHTML = `<i></i><span dir="${language.dir}"></span>`; tag.hidden = true; holder.append(tag);
       mates.set(id, mate = { id, position: vector(), quaternion: quaternion(), news: null, look: null, gear: 1, turbo: 0, tag, words: '', heading: 0, crashed: false, fresh: true, axis: vector(), spin: 0, speed: vector(), before: vector(), bend: vector(), health: 100, shield: false });
       mate.velocity = mate.speed;                                     // the name that the weapons use
     }
@@ -190,7 +190,7 @@ window.createMates = function createMates(parts) {
   // ---------- Names on the screen ----------
   const holder = document.getElementById('names'), seen = vector();
   const status = (id) => { const words = doing(id); return duel().on ? `${duel().score(id)}${words ? ` · ${words}` : ''}` : words; };
-  const doing = (id) => { const mate = mates.get(id); return id === room.id ? 'אני' : !room.flying ? '' : !mate ? TEXT.waiting : mate.lost ? TEXT.lost : mate.crashed ? TEXT.crashed : mate.news.waiting ? TEXT.stopped : ''; };
+  const doing = (id) => { const mate = mates.get(id); return id === room.id ? tr`אני` : !room.flying ? '' : !mate ? TEXT.waiting : mate.lost ? TEXT.lost : mate.crashed ? TEXT.crashed : mate.news.waiting ? TEXT.stopped : ''; };
   function mark() {
     for (const mate of mates.values()) {
       const { tag } = mate, far = mate.position.distanceTo(camera.position), high = Math.max(PLANES[mate.look.type].size * 2.2, far * 0.012);
@@ -203,7 +203,7 @@ window.createMates = function createMates(parts) {
         const a = behind ? Math.sign(side || 1) * Math.PI / 2 : Math.atan2(side, up), place = room.ids().indexOf(mate.id);
         x = innerWidth * (0.5 + 0.34 * Math.sin(a)); y = innerHeight * (0.42 - 0.24 * Math.cos(a)) + (Math.abs(Math.sin(a)) > 0.5 ? (place - 1.5) * 52 : 0); turn = a;
       }
-      const note = doing(mate.id), words = `${room.nameOf(mate.id)} · ${far < 1000 ? `${Math.round(far / 10) * 10} מ'` : `${(far / 1000).toFixed(1)} ק"מ`}${note ? ` · ${note}` : ''}`;
+      const note = doing(mate.id), words = `${room.nameOf(mate.id)} · ${far < 1000 ? tr`${Math.round(far / 10) * 10} מ'` : tr`${(far / 1000).toFixed(1)} ק"מ`}${note ? ` · ${note}` : ''}`;
       if (mate.words !== words) tag.lastChild.textContent = mate.words = words;
       tag.style.setProperty('--color', room.color(mate.id));
       tag.hidden = false; tag.className = inside ? '' : 'edge';

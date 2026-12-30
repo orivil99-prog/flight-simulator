@@ -16,7 +16,7 @@ window.createRaid = function createRaid(parts) {
     prize: 100                        // dollars, for everybody
   };
   const TEXT = {
-    come: 'כטב"מים בדרך לעיר! להפיל אותם לפני שהם מגיעים', through: `כטב"ם פגע בעיר! זה נחשב כמו ${SETTINGS.worth} אדומים`, down: 'כטב"ם', sign: 'כטב"ם'
+    come: tr`כטב"מים בדרך לעיר! להפיל אותם לפני שהם מגיעים`, through: tr`כטב"ם פגע בעיר! זה נחשב כמו ${SETTINGS.worth} אדומים`, down: tr`כטב"ם`, sign: tr`כטב"ם`
   };
   const FIRST = 1000000;                                             // their numbers are never those of a boat
   const { clamp, randFloat: between } = THREE.MathUtils, vector = () => new THREE.Vector3();

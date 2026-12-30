@@ -16,8 +16,8 @@ window.createGuard = function createGuard(parts) {
     win: 500                           // dollars for everybody
   };
   const TEXT = {
-    begin: 'מגינים ביחד! לא לתת לאדומים להיכנס לעיר', unarmed: 'במטוס הזה אין נשק. אפשר לנחות ולהחליף מטוס', twice: 'ללחוץ R שוב כדי לוותר על המטוס ולקבל חדש',
-    crashed: 'התרסקת', gaveUp: 'ויתרת על המטוס', won: 'העיר ניצלה!', lost: 'האדומים השתלטו על העיר', prize: 'הגנתם על העיר', host: 'ההגנה ממשיכה'
+    begin: tr`מגינים ביחד! לא לתת לאדומים להיכנס לעיר`, unarmed: tr`במטוס הזה אין נשק. אפשר לנחות ולהחליף מטוס`, twice: tr`ללחוץ R שוב כדי לוותר על המטוס ולקבל חדש`,
+    crashed: tr`התרסקת`, gaveUp: tr`ויתרת על המטוס`, won: tr`העיר ניצלה!`, lost: tr`האדומים השתלטו על העיר`, prize: tr`הגנתם על העיר`, host: tr`ההגנה ממשיכה`
   };
   const { clamp } = THREE.MathUtils, now = () => performance.now() / 1000;
   const ID = /^[a-z0-9]{6}$/, count = (n) => (Number.isInteger(n) && n >= 0 && n < 100000 ? n : 0);
@@ -59,7 +59,7 @@ window.createGuard = function createGuard(parts) {
     first = false; dead = 0; reason = '';
     plane.position.set(x, y, clamp(middle, -3600, 2900) + (room.place - 1.5) * apart); plane.rotation.set(0, Math.PI / 2, 0);
   }
-  const told = () => { message.textContent = `${reason}. מטוס חדש בעוד ${Math.max(1, Math.ceil(dead))}`; };
+  const told = () => { message.textContent = tr`${reason}. מטוס חדש בעוד ${Math.max(1, Math.ceil(dead))}`; };
   function fell(why) { line(room.id).falls++; dead = SETTINGS.back; reason = why || TEXT.crashed; asked = -1e6; told(); mates.say(false); }
   function again() {
     if (dead > 0) return;
@@ -163,8 +163,8 @@ window.createGuard = function createGuard(parts) {
   net.on('ge', (d, id) => { if (on && d.r === round && id === room.host) { if (d.s && !host) { reds.unpack(d.s); raid.unpack(d.a); } learnAll(d); finish(false); } });
   function results() {
     if (!ended) return null;
-    const list = [...tally].map(([id, one]) => ({ id, name: one.name || 'טייס', color: one.color, sum: (one.boats + one.drones) * 5 + one.people, words: `${one.boats} סירות · ${one.drones} כטב"מים · ${one.people} אנשים · נפל ${one.falls}` })).sort((a, b) => b.sum - a.sum);
-    return { list, title: ended.won ? TEXT.won : TEXT.lost, note: `גל ${ended.wave} מתוך ${SETTINGS.waves} · נכנסו לעיר ${ended.through}` };
+    const list = [...tally].map(([id, one]) => ({ id, name: one.name || tr`טייס`, color: one.color, sum: (one.boats + one.drones) * 5 + one.people, words: tr`${one.boats} סירות · ${one.drones} כטב"מים · ${one.people} אנשים · נפל ${one.falls}` })).sort((a, b) => b.sum - a.sum);
+    return { list, title: ended.won ? TEXT.won : TEXT.lost, note: tr`גל ${ended.wave} מתוך ${SETTINGS.waves} · נכנסו לעיר ${ended.through}` };
   }
   function stop() { if (on) { on = false; raid.clear(); reds.share('alone'); } show(); }
   const forget = () => { ended = null; tally = new Map(); };
@@ -174,7 +174,7 @@ window.createGuard = function createGuard(parts) {
   function show() {
     document.body.classList.toggle('guard', on);
     if (!on) return;                                                 // the dogfight uses the same box
-    const { wave, through } = reds.state, safe = Math.max(0, 1 - through / SETTINGS.limit), a = `גל ${Math.max(1, wave)} מתוך ${SETTINGS.waves}`, b = `נכנסו לעיר ${through} מתוך ${SETTINGS.limit}`;
+    const { wave, through } = reds.state, safe = Math.max(0, 1 - through / SETTINGS.limit), a = tr`גל ${Math.max(1, wave)} מתוך ${SETTINGS.waves}`, b = tr`נכנסו לעיר ${through} מתוך ${SETTINGS.limit}`;
     box.hidden = false; box.classList.remove('late');
     if (title.textContent !== a) title.textContent = a; if (words.textContent !== b) words.textContent = b;
     bar.style.transform = `scaleX(${safe.toFixed(3)})`; box.dataset.state = safe < 0.35 ? 'low' : 'ok';
@@ -182,7 +182,7 @@ window.createGuard = function createGuard(parts) {
 
   return {
     SETTINGS, TEXT, begin, shot, put, fell, again, launched, heard, news, update, finish, results, stop, forget, hello, learn: learnAll, past, sync() {},
-    score: (id) => { const one = tally.get(id); return `${one ? one.boats + one.drones + one.people : 0} נעצרו`; },
+    score: (id) => { const one = tally.get(id); return tr`${one ? one.boats + one.drones + one.people : 0} נעצרו`; },
     get on() { return on; }, get round() { return round; }, get left() { return 0; }, get dead() { return dead > 0; }, get host() { return host; }
   };
 };

@@ -7,9 +7,9 @@ window.createViews = function createViews(renderer, camera, plane, sun, normal) 
   const SETTINGS = {
     change: 0.4,                                                   // seconds from one view to the next
     list: [                                                        // back, up: metres from the plane; degrees: extra width of the view
-      { id: 'behind', name: 'מבט מאחור', back: normal.back, up: normal.up, degrees: 0, seat: 0, shake: 1 },
-      { id: 'cockpit', name: 'תא הטייס', back: normal.back, up: normal.up, degrees: 8, seat: 1, shake: 0.45 },
-      { id: 'wide', name: 'מבט רחב', back: 46, up: 14, degrees: 12, seat: 0, shake: 0.7 }
+      { id: 'behind', name: tr`מבט מאחור`, back: normal.back, up: normal.up, degrees: 0, seat: 0, shake: 1 },
+      { id: 'cockpit', name: tr`תא הטייס`, back: normal.back, up: normal.up, degrees: 8, seat: 1, shake: 0.45 },
+      { id: 'wide', name: tr`מבט רחב`, back: 46, up: 14, degrees: 12, seat: 0, shake: 0.7 }
     ],
     eye: [0, 0.95, -1.75],                                         // where the pilot's eyes are, in metres from the middle of the plane
     arc: 3,                                                        // the camera passes this high above the tail on its way in and out
@@ -148,7 +148,7 @@ window.createViews = function createViews(renderer, camera, plane, sun, normal) 
         g.moveTo(128 + Math.cos(a) * r, 128 + Math.sin(a) * r); g.lineTo(128 + Math.cos(a) * 118, 128 + Math.sin(a) * 118); g.stroke();
         if (big) { g.fillStyle = '#fff'; g.font = 'bold 23px Arial'; g.fillText(v / 100, 128 + Math.cos(a) * 78, 128 + Math.sin(a) * 78); }
       }
-      g.fillStyle = '#9fdcff'; g.font = 'bold 22px Arial'; g.direction = 'rtl'; g.fillText(title, 128, 88);
+      g.fillStyle = '#9fdcff'; g.font = 'bold 22px Arial'; g.direction = language.dir; g.fillText(title, 128, 88, 96);
       g.fillStyle = '#7f909c'; g.font = '16px Arial'; g.direction = 'ltr'; g.fillText(unit, 128, 238);
     };
     const face = picture(256, 256, paintFace);
@@ -171,8 +171,8 @@ window.createViews = function createViews(renderer, camera, plane, sun, normal) 
     set.scale = (newLast, newStep) => { last = newLast; step = newStep; paintFace(face.g); face.texture.needsUpdate = true; };
     return set;
   }
-  const speedDial = dial(-0.42, 'מהירות', '×100 קמ"ש', SETTINGS.dials.speed, 200, 4);
-  const heightDial = dial(-0.215, 'גובה', '×100 מטר', SETTINGS.dials.height, 400, 4);
+  const speedDial = dial(-0.42, tr`מהירות`, tr`×100 קמ"ש`, SETTINGS.dials.speed, 200, 4);
+  const heightDial = dial(-0.215, tr`גובה`, tr`×100 מטר`, SETTINGS.dials.height, 400, 4);
 
   // The artificial horizon: a picture that slides with the nose and turns with the wings.
   const world = picture(256, 512, (g) => {
@@ -196,7 +196,7 @@ window.createViews = function createViews(renderer, camera, plane, sun, normal) 
     for (let d = 0; d < 360; d += 10) {
       g.save(); g.rotate(d * Math.PI / 180);
       g.fillStyle = d % 30 ? '#9fb0bd' : '#fff'; g.fillRect(-1.5, -118, 3, d % 30 ? 8 : 16);
-      const letter = { 0: 'צ', 90: 'מז', 180: 'ד', 270: 'מע' }[d];
+      const letter = { 0: tr`צ`, 90: tr`מז`, 180: tr`ד`, 270: tr`מע` }[d];
       if (letter) { g.fillStyle = d ? '#fff' : '#ff6a5c'; g.font = 'bold 34px Arial'; g.fillText(letter, 0, -80); }
       else if (d % 30 === 0) { g.font = 'bold 20px Arial'; g.fillText(d / 10, 0, -86); }
       g.restore();
@@ -208,15 +208,15 @@ window.createViews = function createViews(renderer, camera, plane, sun, normal) 
 
   // Fuel and turbo columns, and the light of the landing gear.
   function column(x, title) {
-    const label = picture(128, 48, (g) => { g.fillStyle = '#25292d'; g.fillRect(0, 0, 128, 48); g.fillStyle = '#fff'; g.font = 'bold 32px Arial'; g.direction = 'rtl'; g.fillText(title, 64, 26); });
+    const label = picture(128, 48, (g) => { g.fillStyle = '#25292d'; g.fillRect(0, 0, 128, 48); g.fillStyle = '#fff'; g.font = 'bold 32px Arial'; g.direction = language.dir; g.fillText(title, 64, 26, 120); });
     put(board, new THREE.PlaneGeometry(0.07, 0.026), flat({ map: label.texture }), x, -0.085, 0.001);
     put(board, new THREE.PlaneGeometry(0.034, 0.134), flat({ color: 0x0b0f13 }), x, 0.003, 0.001);
     const bar = put(board, new THREE.PlaneGeometry(0.026, 0.126).translate(0, 0.063, 0), flat({ color: 0xffffff }), x, -0.06, 0.003);
     return (value, color) => { bar.scale.y = Math.max(value, 0.001); bar.material.color.setHex(color); };
   }
-  const fuelColumn = column(0.375, 'דלק'), turboColumn = column(0.455, 'טורבו');
+  const fuelColumn = column(0.375, tr`דלק`), turboColumn = column(0.455, tr`טורבו`);
   const lamp = put(board, new THREE.CircleGeometry(0.012, 24), flat({ color: 0x303030 }), 0.54, 0.02, 0.002);
-  const gearLabel = picture(128, 48, (g) => { g.fillStyle = '#25292d'; g.fillRect(0, 0, 128, 48); g.fillStyle = '#fff'; g.font = 'bold 30px Arial'; g.fillText('גלגלים', 64, 26); });
+  const gearLabel = picture(128, 48, (g) => { g.fillStyle = '#25292d'; g.fillRect(0, 0, 128, 48); g.fillStyle = '#fff'; g.font = 'bold 30px Arial'; g.fillText(tr`גלגלים`, 64, 26, 120); });
   put(board, new THREE.PlaneGeometry(0.07, 0.026), flat({ map: gearLabel.texture }), 0.54, -0.015, 0.001);
 
   // ---------- The hands ----------
