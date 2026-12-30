@@ -1,0 +1,186 @@
+// The radar, bottom right. My plane is in the middle and always flies up; the world turns around it.
+// A line sweeps around. When it passes a drone, that drone's dot is updated and lights up.
+window.createRadar = function createRadar(airport) {
+  'use strict';
+
+  // ---------- All settings ----------
+  const SETTINGS = {
+    range: 4000,       // metres from the middle to the edge
+    sweep: 2,          // seconds for one turn of the line
+    apart: 100,        // an arrow shows when a drone is this much higher or lower, metres
+    heights: false,    // write the height of the drones, in metres
+    dim: 0.35,         // how bright a dot is just before the line returns
+    turning: 14        // how quickly the picture follows the nose
+  };
+  const RED = '255, 72, 60', LINES = 'rgba(150, 205, 235, 0.38)', TEXT = 'rgba(205, 230, 245, 0.85)', TURN = Math.PI * 2;
+  const canvas = document.getElementById('radar'), g = canvas.getContext('2d');
+  const wrap = (a) => ((a % TURN) + TURN) % TURN;
+
+  let heading = 0, line = 0, started = false, seen = new Map();
+  const me = { x: 0, y: 0, z: 0 };
+  const reset = () => { seen = new Map(); line = 0; started = false; };
+
+  let size = 0, sharp = 1;
+  function fit() {
+    sharp = Math.min(devicePixelRatio, 2); size = canvas.clientWidth;
+    canvas.width = canvas.height = Math.round(size * sharp);
+  }
+  addEventListener('resize', fit);
+  fit();
+
+  // Direction (0 = ahead, clockwise) and distance of a place, seen from my plane.
+  const bearing = (x, z) => wrap(Math.atan2(x - me.x, me.z - z) - heading);
+  const distance = (x, z) => Math.hypot(x - me.x, z - me.z);
+
+  function update(dt, position, nose, drones, fires = [], reds = null, mates = []) {
+    me.x = position.x; me.y = position.y; me.z = position.z;
+    // Only the direction over the ground counts, so rolling and climbing change nothing.
+    // Straight up or down there is no such direction: the last good one stays.
+    if (Math.hypot(nose.x, nose.z) > 0.15) {
+      const wanted = Math.atan2(nose.x, -nose.z);
+      let turn = wrap(wanted - heading); if (turn > Math.PI) turn -= TURN;
+      heading = wrap(heading + (started ? turn * (1 - Math.exp(-SETTINGS.turning * dt)) : turn));
+      started = true;
+    }
+    line = wrap(line + TURN * dt / SETTINGS.sweep);
+
+    for (const drone of drones) {
+      const p = drone.position, behind = wrap(line - bearing(p.x, p.z));   // how far the line is past the drone
+      let spot = seen.get(drone);
+      if (!spot) seen.set(drone, spot = { behind, age: Infinity });
+      if (spot.behind - behind > Math.PI || spot.age > SETTINGS.sweep * 1.3 && spot.age < Infinity) {
+        spot.x = p.x; spot.z = p.z; spot.up = p.y - me.y; spot.height = p.y; spot.age = 0;
+      }
+      spot.behind = behind;
+    }
+    for (const [drone, spot] of seen) {
+      spot.age += dt;
+      if (spot.age > SETTINGS.sweep && !drones.includes(drone)) seen.delete(drone);
+    }
+    draw(fires, reds, mates);
+  }
+
+  // ---------- Drawing ----------
+  function draw(fires, reds, mates) {
+    const c = size / 2, R = c - 13, { range } = SETTINGS, km = (m) => String(+(m / 1000).toFixed(1));
+    g.setTransform(sharp, 0, 0, sharp, 0, 0);
+    g.clearRect(0, 0, size, size);
+    g.translate(c, c);
+    const circle = (r) => { g.beginPath(); g.arc(0, 0, r, 0, TURN); };
+
+    circle(c - 0.5); g.fillStyle = 'rgba(10, 25, 40, 0.68)'; g.fill();
+    g.lineWidth = 1; g.strokeStyle = LINES;
+    circle(R); g.stroke(); circle(R / 2); g.stroke();
+
+    // The sweeping line and its fading trail.
+    const parts = 14, wide = 0.9;
+    for (let i = 0; i < parts; i++) {
+      g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, R, line - Math.PI / 2 - wide * (i + 1) / parts, line - Math.PI / 2 - wide * i / parts); g.closePath();
+      g.fillStyle = `rgba(110, 220, 190, ${(0.2 * (1 - i / parts) ** 1.6).toFixed(3)})`; g.fill();
+    }
+    g.strokeStyle = 'rgba(150, 245, 215, 0.75)';
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.sin(line) * R, -Math.cos(line) * R); g.stroke();
+
+    // The coast is the line x = 0; here it is a straight cut through the circle.
+    if (Math.abs(me.x) < range) {
+      const across = -me.x / range * R, along = Math.sqrt(R * R - across * across), cos = Math.cos(heading), sin = Math.sin(heading);
+      g.strokeStyle = 'rgba(240, 214, 150, 0.7)'; g.lineWidth = 1.2; g.beginPath();
+      for (const [end, go] of [[-along, 'moveTo'], [along, 'lineTo']]) g[go](across * cos + end * sin, -across * sin + end * cos);
+      g.stroke();
+    }
+
+    g.font = '10px Consolas, monospace'; g.textBaseline = 'middle'; g.fillStyle = TEXT; g.textAlign = 'left';
+    g.fillText(km(range / 2), R / 2 * 0.72 + 3, R / 2 * 0.72 + 3);
+    g.textAlign = 'right';
+    g.direction = 'rtl'; g.fillText(km(range) + ' ק"מ', R * 0.72 - 2, R * 0.72 - 5); g.direction = 'ltr';
+    g.textAlign = 'center'; g.font = 'bold 12px Consolas, monospace';
+    g.fillStyle = '#fff'; g.fillText('צ', -Math.sin(heading) * (R + 6), -Math.cos(heading) * (R + 6));
+
+    // The airport: a small runway in its real direction, or a mark on the edge, always with the distance.
+    {
+      const a = bearing(airport.x, airport.z), d = distance(airport.x, airport.z), out = d > range, r = Math.min(d / range, 1) * R, x = Math.sin(a) * r, y = -Math.cos(a) * r;
+      g.save(); g.translate(x, y); g.rotate(out ? a : -heading);
+      g.fillStyle = '#7fe0ff'; g.strokeStyle = 'rgba(0, 0, 0, 0.6)'; g.lineWidth = 1; g.beginPath();
+      if (out) { g.moveTo(0, -5); g.lineTo(6, 5); g.lineTo(-6, 5); g.closePath(); } else g.rect(-2, -Math.max(6, 900 / range * R), 4, 2 * Math.max(6, 900 / range * R));
+      g.fill(); g.stroke(); g.restore();
+      const k = out ? 1 - 17 / R : 1;
+      g.font = 'bold 10px Consolas, monospace'; g.textAlign = out ? 'center' : x > 0 ? 'right' : 'left';
+      g.strokeStyle = 'rgba(0, 0, 0, 0.7)'; g.lineWidth = 2.5; g.fillStyle = '#b9efff';
+      const at = [x * k + (out ? 0 : x > 0 ? -8 : 8), y * k];
+      g.strokeText((d / 1000).toFixed(1), ...at); g.fillText((d / 1000).toFixed(1), ...at);
+    }
+
+    // Fires: small orange flames that are always seen, or a mark on the edge.
+    for (const { position: p, size: strong } of fires) {
+      const a = bearing(p.x, p.z), d = distance(p.x, p.z), out = d > range, r = Math.min(d / range, 1) * R, s = (out ? 0.8 : 1) * (0.85 + 0.45 * strong);
+      g.save(); g.translate(Math.sin(a) * r, -Math.cos(a) * r); if (out) g.rotate(a); g.scale(s, s);
+      g.fillStyle = '#ff9a1f'; g.strokeStyle = 'rgba(0, 0, 0, 0.65)'; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(0, -7); g.quadraticCurveTo(6, 0, 3.5, 4); g.quadraticCurveTo(0, 7, -3.5, 4); g.quadraticCurveTo(-6, 0, 0, -7); g.fill(); g.stroke();
+      g.restore();
+    }
+
+    // The reds: every boat has the shape of a boat, in its real direction; people are small dots.
+    if (reds) {
+      // Around those who landed a ring opens again and again; far away it is a mark on the edge.
+      const beat = performance.now() / 900 % 1, places = new Map();
+      for (const p of reds.people) if (p.state !== 'aboard' && p.state !== 'hit') { const g = places.get(p.zone) || [0, 0, 0]; g[0] += p.position.x; g[1] += p.position.z; g[2]++; places.set(p.zone, g); }
+      for (const [x, z, n] of places.values()) {
+        const a = bearing(x / n, z / n), d = distance(x / n, z / n), r = Math.min(d / range, 1) * R;
+        g.strokeStyle = `rgba(255, 235, 60, ${(1 - beat).toFixed(2)})`; g.lineWidth = 2; g.beginPath(); g.arc(Math.sin(a) * r, -Math.cos(a) * r, 4 + 12 * beat, 0, TURN); g.stroke();
+        if (d > range) { g.fillStyle = '#ffeb3c'; g.beginPath(); g.arc(Math.sin(a) * r, -Math.cos(a) * r, 3.5, 0, TURN); g.fill(); }
+      }
+      g.fillStyle = '#ffeb3c';
+      for (const { position: p, state } of reds.people) {
+        const d = distance(p.x, p.z); if (d > range || state === 'aboard' || state === 'hit') continue;
+        const a = bearing(p.x, p.z), r = d / range * R; g.fillRect(Math.sin(a) * r - 1.25, -Math.cos(a) * r - 1.25, 2.5, 2.5);
+      }
+      for (const b of reds.targets) {
+        const { x: u, z: v } = b.position, a = bearing(u, v), d = distance(u, v), out = d > range, r = Math.min(d / range, 1) * R, [w, l] = { raft: [2.4, 5], boat: [3.2, 7], ship: [4.6, 12] }[b.kind], k = out ? 0.7 : 1;
+        g.save(); g.translate(Math.sin(a) * r, -Math.cos(a) * r); g.rotate(-b.heading - heading); g.scale(k, k);
+        g.fillStyle = '#ff4a3c'; g.strokeStyle = 'rgba(255, 255, 255, 0.9)'; g.lineWidth = 1; g.globalAlpha = out ? 0.75 : 1;
+        g.beginPath(); g.moveTo(0, -l); g.quadraticCurveTo(w, -l * 0.4, w, l * 0.1); g.lineTo(w * 0.85, l * 0.8); g.lineTo(-w * 0.85, l * 0.8); g.lineTo(-w, l * 0.1); g.quadraticCurveTo(-w, -l * 0.4, 0, -l); g.fill(); g.stroke();
+        g.restore();
+      }
+    }
+
+    // My friends: small planes in their own colors, always seen.
+    for (const { position: p, heading: to, color, crashed } of mates) {
+      if (crashed) continue;
+      const a = bearing(p.x, p.z), d = distance(p.x, p.z), out = d > range, r = Math.min(d / range, 1) * R, s = out ? 0.75 : 1;
+      g.save(); g.translate(Math.sin(a) * r, -Math.cos(a) * r); g.rotate(to - heading); g.scale(s, s);
+      g.fillStyle = color; g.strokeStyle = 'rgba(0, 0, 0, 0.75)'; g.lineWidth = 1.2; g.beginPath();
+      for (const [i, [x, y]] of [[0, -8], [1.6, -2], [7, 2], [7, 4], [1.6, 2.5], [1.4, 5], [3.4, 7], [-3.4, 7], [-1.4, 5], [-1.6, 2.5], [-7, 4], [-7, 2], [-1.6, -2]].entries()) g[i ? 'lineTo' : 'moveTo'](x, y);
+      g.closePath(); g.stroke(); g.fill(); g.restore();
+    }
+
+    const written = []; // drones that fly together share one number
+    for (const spot of seen.values()) {
+      if (spot.age === Infinity) continue;
+      const a = bearing(spot.x, spot.z), d = distance(spot.x, spot.z), sin = Math.sin(a), cos = Math.cos(a);
+      const bright = Math.max(SETTINGS.dim, 1 - (1 - SETTINGS.dim) * spot.age / SETTINGS.sweep);
+      if (d > range) { // out of range: a faint mark on the edge
+        g.save(); g.rotate(a); g.fillStyle = `rgba(${RED}, ${(0.3 + 0.25 * bright).toFixed(2)})`;
+        g.fillRect(-4, -R - 1.5, 8, 3); g.restore();
+        continue;
+      }
+      const x = sin * d / range * R, y = -cos * d / range * R;
+      if (spot.age < 0.5) { g.fillStyle = `rgba(${RED}, ${(0.35 * (1 - spot.age * 2)).toFixed(2)})`; g.beginPath(); g.arc(x, y, 8, 0, TURN); g.fill(); }
+      g.fillStyle = `rgba(${RED}, ${bright.toFixed(2)})`;
+      g.beginPath(); g.arc(x, y, 3.2, 0, TURN); g.fill();
+      if (Math.abs(spot.up) > SETTINGS.apart) {
+        const s = spot.up > 0 ? -1 : 1, side = x > R * 0.75 ? -8 : 8;      // up or down
+        g.beginPath(); g.moveTo(x + side, y + 4 * s); g.lineTo(x + side - 3, y - 2 * s); g.lineTo(x + side + 3, y - 2 * s); g.closePath(); g.fill();
+      }
+      if (SETTINGS.heights && !written.some(([u, v]) => Math.abs(u - x) < 22 && Math.abs(v - y) < 10)) {
+        written.push([x, y]);
+        g.font = '9px Consolas, monospace'; g.textAlign = 'center'; g.fillStyle = `rgba(255, 205, 200, ${Math.max(0.6, bright).toFixed(2)})`;
+        g.fillText(Math.round(spot.height), x, y + (y > R * 0.75 ? -9 : 10));
+      }
+    }
+
+    g.fillStyle = '#ffd21a'; g.strokeStyle = 'rgba(0, 0, 0, 0.6)'; g.lineWidth = 1;   // my plane
+    g.beginPath(); g.moveTo(0, -7); g.lineTo(5, 6); g.lineTo(0, 3); g.lineTo(-5, 6); g.closePath(); g.fill(); g.stroke();
+  }
+
+  return { SETTINGS, reset, update, get spots() { return [...seen.entries()].map(([drone, spot]) => ({ drone, ...spot, bearing: bearing(spot.x, spot.z), distance: distance(spot.x, spot.z) })); }, get heading() { return heading; } };
+};

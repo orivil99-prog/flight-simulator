@@ -1,0 +1,247 @@
+// The planes I can own, and changing from one to another at the airport. How they look is in models.js.
+
+// ---------- All settings and prices ----------
+// max, turbo, stall: km/h. pitch, roll, yaw: radians per second. turn: how strongly a banked plane turns.
+// stock, reload: times the values of the missile upgrades. bullets: 0 = no gun. guns, missiles: where they leave the plane.
+// size: how much further away the camera is. wide: how close a wall may come, metres. eye: the pilot's eyes.
+// flames: turbo flames [x, y, z, size]. voice: how loud and high each part of the engine sound is.
+// ground: replaces parts of LANDING (see landing.js). stats: the bars in the shop, 0 to 1.
+window.PLANES = {
+  jet: {
+    name: 'המטוס הראשון', price: 0, about: 'המטוס שאיתו התחלת. מאוזן ומתאים לכל דבר', stats: [0.6, 0.5, 0.4],
+    max: 900, turbo: 1400, turboPush: 0.8, stall: 162, push: 0.5, pitch: 0.8, roll: 1.6, yaw: 0.35, turn: 0.45,
+    stock: 1, reload: 1, bullets: 500, guns: [1.5, -0.12, -1.5], missiles: [2.7, -0.75, 0.2],
+    size: 1, wide: 2, eye: [0, 0.95, -1.75], cabin: { nose: 0xfcc800 }, dial: [1400, 200], flames: [[0, 0, 4.15, 1]], voice: {}, ground: {}
+  },
+  biplane: {
+    name: 'דו־כנפי', price: 400, about: 'קטן, איטי ונחמד. ממריא ונוחת כמעט בכל מקום בשדה. פעלולים משלמים פי 1.5', stats: [0.2, 0.65, 0.2],
+    max: 380, turbo: 480, turboPush: 0.6, stall: 76, push: 0.7, pitch: 1.1, roll: 1.9, yaw: 0.55, turn: 0.6,
+    stock: 0.5, reload: 1, bullets: 400, guns: [0.4, 0.62, -2.4], missiles: [1.7, -0.75, -0.6], stunts: 1.5,
+    size: 0.85, wide: 1.8, eye: [0, 1.0, 0.3], cabin: { nose: 0x1f4f8f, propeller: 2 }, dial: [600, 100], flames: [],
+    voice: { roar: 0.3, whine: 0, hum: 5, pitch: 0.62, turbo: 0.35 },
+    ground: {
+      fuel: { minutes: 8 }, gear: { rest: 1.62, mainAt: -1.55, side: 0.95, fixed: true, drag: 0, tilt: 0.17 },
+      landing: { fastest: 230, sink: 8, bank: 25 }, ground: { push: 6, brakes: 6, noseUp: 70, takeoff: 95 }, glide: { ratio: 9, at: 36 }
+    }
+  },
+  stunt: {
+    name: 'מטוס פעלולים', price: 1200, about: 'מסתובב הכי מהר. פעלולים משלמים כפול, והטורבו משאיר שובל עשן צבעוני', stats: [0.32, 1, 0.1],
+    max: 520, turbo: 680, turboPush: 0.8, stall: 95, push: 0.9, pitch: 1.55, roll: 4.2, yaw: 0.6, turn: 0.5,
+    stock: 0.25, reload: 1, bullets: 250, guns: [1.3, -0.12, -1.4], missiles: [1.5, -0.6, -0.4], stunts: 2, smoke: [0, 0.05, 3.9],
+    size: 0.8, wide: 1.7, eye: [0, 0.75, 0.2], cabin: { nose: 0xd3202a, propeller: 3 }, dial: [800, 100], flames: [],
+    voice: { roar: 0.35, whine: 0, hum: 5.5, pitch: 0.95, turbo: 0.4 },
+    ground: {
+      fuel: { minutes: 6 }, gear: { rest: 1.35, mainAt: -1.15, side: 0.95, fixed: true, drag: 0, tilt: 0.13 },
+      landing: { fastest: 280, sink: 7 }, ground: { push: 9, brakes: 7, noseUp: 95, takeoff: 125 }, glide: { ratio: 10, at: 46 }
+    }
+  },
+  airliner: {
+    name: 'מטוס נוסעים', price: 2500, about: 'גדול וכבד, בלי נשק. הנוסעים משלמים על טיסה מעל העיר ועל נחיתה רכה', stats: [0.55, 0.15, 0],
+    max: 850, turbo: 980, turboPush: 0.4, stall: 185, push: 0.32, pitch: 0.38, roll: 0.62, yaw: 0.18, turn: 0.42,
+    stock: 0, reload: 1, bullets: 0, guns: [1, 0, 0], missiles: [1, 0, 0],
+    passengers: { shortest: 3, longest: 30, each: 15, soft: 100, sink: 2.5, bank: 50 }, // km, km, dollars for each km, dollars, m/s, degrees
+    size: 2.5, wide: 4, eye: [0, 1.15, -12.6], cabin: { nose: 0xf4f6f7, airliner: true }, dial: [1000, 200], flames: [],
+    voice: { roar: 1.1, whine: 0.8, hum: 0.8, pitch: 0.7, turbo: 0.6 },
+    ground: {
+      fuel: { minutes: 12, turbo: 2 }, gear: { seconds: 3, fastest: 480, rest: 3.75, mainAt: 1.5, side: 2.5, belly: 3 },
+      landing: { fastest: 360, sink: 6, bank: 12, nose: 18 }, ground: { push: 6.5, brakes: 7, steer: 0.4, noseUp: 195, takeoff: 235 }, glide: { ratio: 16, at: 95 }
+    }
+  },
+  fighter: {
+    name: 'מטוס קרב', price: 4000, about: 'המהיר מכולם: שני מנועים, טורבו חזק, פי 1.5 טילים והרבה כדורים', stats: [1, 0.75, 0.6],
+    max: 1200, turbo: 1950, turboPush: 1, stall: 170, push: 0.6, pitch: 1.05, roll: 2.6, yaw: 0.42, turn: 0.52,
+    stock: 1.5, reload: 0.75, bullets: 900, guns: [1.75, 0.02, -2.6], missiles: [2.6, -0.7, 0.6],
+    size: 1.35, wide: 2.4, eye: [0, 1.05, -4.7], cabin: { nose: 0x434d57 }, dial: [2000, 400], flames: [[-0.74, 0, 7.15, 1.35], [0.74, 0, 7.15, 1.35]],
+    voice: { roar: 1.35, whine: 1.1, hum: 1.2, pitch: 0.85, turbo: 1.3 },
+    ground: {
+      fuel: { minutes: 6 }, gear: { rest: 1.95, mainAt: 1.1, side: 1.75 },
+      landing: { fastest: 420 }, ground: { push: 13, brakes: 10, noseUp: 180, takeoff: 225 }, glide: { ratio: 9, at: 85 }
+    }
+  },
+  stealth: {
+    name: 'החמקן', price: 6000, about: 'כנף שחורה ענקית. פי 2.5 טילים וטעינה כפולה במהירות, אבל פונה לאט', stats: [0.7, 0.3, 1],
+    max: 1000, turbo: 1300, turboPush: 0.6, stall: 165, push: 0.42, pitch: 0.6, roll: 1.1, yaw: 0.28, turn: 0.45,
+    stock: 2.5, reload: 0.5, bullets: 500, guns: [2.2, -0.05, -3.6], missiles: [1.6, -0.85, 0],
+    size: 1.75, wide: 3, eye: [0, 1.15, -3.5], cabin: { nose: 0x24282d }, dial: [1400, 200], flames: [[-2.75, 0.2, 2.9, 0.75], [2.75, 0.2, 2.9, 0.75]],
+    voice: { roar: 0.9, whine: 0.5, hum: 0.7, pitch: 0.6, turbo: 0.9 },
+    ground: {
+      fuel: { minutes: 9 }, gear: { rest: 2.1, mainAt: 0.9, side: 2.6 },
+      landing: { fastest: 370, bank: 18 }, ground: { push: 7.5, noseUp: 175, takeoff: 215 }, glide: { ratio: 17, at: 80 }
+    }
+  },
+  heli: {
+    name: 'מסוק', price: 2000, about: 'ממריא ישר למעלה, מרחף במקום ופונה לכל כיוון. מדויק עם המקלע', stats: [0.15, 0.9, 0.2],
+    max: 250, turbo: 380, turboPush: 1, stall: 0, push: 0.5, pitch: 0, roll: 0, yaw: 0, turn: 0,
+    stock: 0.5, reload: 1, bullets: 700, help: 4.5, guns: [0.07, -1.05, -3.95], missiles: [1.7, -0.8, -0.8],
+    // front, back, side, boost (turbo), up, down, fall (no fuel), bump (a wall is only touched), soft (last metre before landing): m/s. turn: radians per second.
+    // push, brake, lift: how quickly the speed changes. lean, wind, tilt (most, degrees): how it leans. start, stop: seconds of the rotor. dust, wide, highest: metres.
+    heli: { front: 70, back: 22, side: 26, boost: 105, up: 14, down: 11, fall: 6, bump: 5, soft: 1.3, turn: 1.15, push: 0.7, brake: 1.15, lift: 2.2, lean: 0.0062, wind: 0.0016, tilt: 24, start: 1.6, stop: 3, dust: 16, wide: 3.4, highest: 2500 },
+    size: 0.95, wide: 2.4, eye: [0, 0.55, -2.1], cabin: { nose: 0x27405c, heli: true }, dial: [500, 100], flames: [],
+    voice: { roar: 0.3, whine: 0.7, hum: 0.6, pitch: 1.5, turbo: 0.3, rotor: 1 },
+    ground: { fuel: { minutes: 8, turbo: 2 }, gear: { rest: 1.8, mainAt: 0, fixed: true, drag: 0, side: 1.2 }, landing: { fastest: 45, sink: 5, bank: 12, bounce: 3 }, ground: { takeoff: 9999, noseUp: 9999 } }
+  },
+  tanker: {
+    name: 'מטוס כיבוי', price: 1500, about: 'ממלא מים בטיסה נמוכה מעל הים או הירקון ושופך אותם על שריפות. כל שריפה שכבתה משלמת. בלי נשק', stats: [0.22, 0.4, 0],
+    max: 420, turbo: 520, turboPush: 0.5, stall: 105, push: 0.5, pitch: 0.75, roll: 1.25, yaw: 0.4, turn: 0.6,
+    stock: 0, reload: 1, bullets: 0, guns: [1, 0, 0], missiles: [1, 0, 0],
+    // drop: seconds until a full tank is empty. least: a short press. fill, airport: seconds to fill it.
+    // scoop: filling works this close to the water, soft: the air carries the plane, ring: the ring is shown below this, metres.
+    // sink (m/s), bank, nose (degrees): the hardest touch on the water. level: most bank while filling, degrees.
+    tank: { drop: 9, least: 0.5, fill: 5, airport: 4, scoop: 8, soft: 12, ring: 450, sink: 8, bank: 20, nose: 22, level: 32 },
+    size: 1.75, wide: 3, eye: [0, 1.0, -5.2], cabin: { nose: 0xf6c500, airliner: true }, dial: [600, 100], flames: [],
+    voice: { roar: 0.45, whine: 0.1, hum: 4.5, pitch: 0.7, turbo: 0.4 },
+    ground: {
+      fuel: { minutes: 10 }, gear: { rest: 2.45, mainAt: 0.9, side: 1.7, belly: 1.75, fastest: 400 },
+      landing: { fastest: 270, sink: 8, bank: 16 }, ground: { push: 6, brakes: 7, noseUp: 95, takeoff: 125 }, glide: { ratio: 13, at: 50 }
+    }
+  }
+};
+
+window.createHangar = function createHangar(parts) {
+  'use strict';
+  const { plane, jet, dress, flight, landing, missiles, gun, turbo, views, sound, money, explosion, fly, LANDING, airport, copter, tanker, fires, newJet } = parts;
+  const PLACE = 'flight-simulator-planes', IDS = Object.keys(PLANES), { damp } = THREE.MathUtils;
+  const TEXT = {
+    unarmed: 'במטוס הנוסעים אין נשק', boarded: 'הנוסעים עלו. טיסה רגועה ונחיתה רכה משלמות יותר', wild: 'הנוסעים מבקשים לטוס רגוע',
+    enough: 'הנוסעים ראו את כל העיר. אפשר לחזור ולנחות', paid: 'הנוסעים נחתו', short: 'הטיסה הייתה קצרה מדי, והנוסעים לא שילמו'
+  };
+  const models = createModels(plane.userData.workshop);
+
+  // ---------- What I own, kept in the browser ----------
+  let owned = new Set(['jet']), id = 'jet';
+  try {
+    const saved = JSON.parse(localStorage.getItem(PLACE));
+    for (const one of saved.owned) if (PLANES[one]) owned.add(one);
+    if (owned.has(saved.now)) id = saved.now;
+  } catch { /* nothing saved, or saving is not allowed */ }
+  const save = () => { try { localStorage.setItem(PLACE, JSON.stringify({ owned: [...owned], now: id })); } catch { /* play without saving */ } };
+
+  // ---------- Changing the plane ----------
+  const plain = JSON.parse(JSON.stringify(LANDING)), built = { jet };
+  const { help } = gun.SETTINGS, lines = [...document.querySelectorAll('#help span')].map((line) => [line, line.textContent, line.dataset]);
+  let shop = null, current = jet, spin = 0, tilt = 0;
+  function mount(next) {
+    id = next;
+    const spec = PLANES[id];
+    for (const group in plain) if (typeof plain[group] === 'object') { for (const key in LANDING[group]) delete LANDING[group][key]; Object.assign(LANDING[group], plain[group], spec.ground[group]); }
+    if (!built[id]) { built[id] = models.build(id, createGear, LANDING.gear); dress(built[id].group); }
+    plane.remove(current.group); current = built[id]; plane.add(current.group);
+    Object.assign(fly, { max: spec.max / 3.6, stall: spec.stall / 3.6, push: spec.push, pitch: spec.pitch, roll: spec.roll, yaw: spec.yaw, turn: spec.turn, wide: spec.wide, heli: spec.heli, tank: spec.tank });
+    turbo.SETTINGS.speed = spec.turbo / 3.6; turbo.SETTINGS.push = spec.turboPush; turbo.place(spec.flames);
+    missiles.SETTINGS.from = spec.missiles; gun.SETTINGS.from = spec.guns; gun.SETTINGS.ammo = spec.bullets; gun.SETTINGS.help = spec.help || help;
+    money.SETTINGS.stunts = spec.stunts || 1;
+    explosion.suit(...(id === 'jet' ? [0xd8d8d4, 0xe6ad00] : models.SHAPES[id].colors));
+    views.suit(spec); sound.voice(spec.voice);
+    // The soft shadow under the plane: the jet has its own, the others use their outline.
+    const { span, long } = models.SHAPES[id], metres = Math.max(span, long) * 1.2;
+    landing.silhouette(id === 'jet' ? null : (g, size) => models.outline(id, g, size / metres, true), metres);
+    document.body.classList.toggle('unarmed', !spec.stock); document.body.classList.toggle('wet', !!spec.tank);
+    for (const [line, normal, other] of lines) line.textContent = spec.heli && other.heli || spec.tank && other.tank || normal;   // the same keys do other things
+    tilt = 0; trip = null;
+  }
+  // One more plane of some kind, for a friend (see mates.js).
+  function twin(kind) {
+    const size = { ...plain.gear, ...PLANES[kind].ground.gear };
+    if (kind !== 'jet') return models.build(kind, createGear, size);
+    const group = newJet();
+    return { group, gear: createGear(group, size) };
+  }
+  // Only a plane that stands still at the airport can be changed.
+  function choose(next) {
+    if (!owned.has(next) || !landing.parked || next === id) return false;
+    mount(next); shop.apply();
+    // A helicopter can stand on the grass, a plane cannot start from there: it waits on the runway.
+    if (!PLANES[next].heli && airport.under(plane.position.x, plane.position.z) === 'grass') { plane.position.set(airport.x, 0, airport.north + LANDING.start.from); landing.park(LANDING.start.toward); }
+    missiles.reset(); gun.reset(); turbo.reset(); sound.reset(); views.reset(); landing.changed(); copter.reset(); tanker.reset();
+    save();
+    return true;
+  }
+  function buy(next) {
+    const { price } = PLANES[next];
+    if (owned.has(next) || !landing.parked || price > money.amount) return false;
+    money.change(-price); owned.add(next); save();
+    return choose(next);
+  }
+  // Everything starts over. Returns true if the plane had to be changed.
+  function clear() { const other = id !== 'jet'; owned = new Set(['jet']); if (other) mount('jet'); fires.clear(); save(); return other; }
+
+  // ---------- Colored smoke of the stunt plane ----------
+  const PUFFS = 2600, GAP = 1.5, { cards, show, time } = missiles.drawing;
+  const smoke = cards(PUFFS, {
+    shape: 'float wide = max(0.4 + 0.7 * (1.0 - exp(-age * 9.0)) + 2.2 * (1.0 - exp(-age * 0.6)), vFar * 0.0016);',
+    color: `
+      vec2 at = vAt * vec2(0.3, 0.2) + fract(vSeed * 37.0) * vec2(7.3, 3.1);
+      float n = texture2D(noise, at).r * 0.65 + texture2D(noise, at * 2.6).r * 0.35;
+      float cover = smoothstep(1.0, 0.45, r + (0.5 - n) * 0.7) * 0.85 * (1.0 - smoothstep(0.3, 1.0, vAge)) * smoothstep(1.5, 8.0, vFar);
+      vec3 rainbow = 0.5 + 0.5 * cos(6.2832 * (vSeed + vec3(0.0, 0.33, 0.67)));
+      vec3 color = mix(vec3(0.25), rainbow * rainbow * 1.6 + 0.04, 0.9) * (0.65 + 0.7 * n);`
+  }, THREE.OneMinusSrcAlphaFactor);
+  smoke.mesh.material.uniforms.life = { value: 14 };
+  show(smoke.mesh, 1003);
+  smoke.mesh.visible = false; let last = -1e6;                    // drawn only while there is smoke
+  const tail = new THREE.Vector3(), before = new THREE.Vector3(), way = new THREE.Vector3(), spot = new THREE.Vector3();
+  let next = 0, gap = 0, hue = 0, smoking = false;
+  function trail(dt, place) {
+    tail.set(...place).applyQuaternion(plane.quaternion).add(plane.position);
+    if (!smoking) { before.copy(tail); gap = 0; smoking = true; }
+    const long = before.distanceTo(tail);
+    if (long > 0) way.subVectors(tail, before).divideScalar(long);
+    for (; gap < long; gap += GAP) {
+      const { center, along, info } = smoke.data;
+      spot.lerpVectors(before, tail, gap / long).toArray(center.array, next * 3);
+      along.array.set([way.x * GAP * 2.5, way.y * GAP * 2.5, way.z * GAP * 2.5], next * 3);
+      hue = (hue + 0.0045) % 1;
+      info.array.set([time.value - dt * (1 - gap / long), hue], next * 2);
+      next = (next + 1) % PUFFS;
+    }
+    gap -= long; before.copy(tail); smoke.touch(); last = time.value;
+  }
+
+  // ---------- Passengers ----------
+  let trip = null;
+  const up = new THREE.Vector3();
+  function carry(dt, rule) {
+    if (flight.crashed) { trip = null; return; }
+    if (!landing.grounded) {
+      if (!trip) { trip = { km: 0, calm: 1, told: false, warned: 0 }; landing.say(TEXT.boarded, 4); }
+      trip.km += flight.speed * dt / 1000; trip.warned -= dt;
+      up.set(0, 1, 0).applyQuaternion(plane.quaternion);
+      if (up.y < Math.cos(rule.bank * Math.PI / 180)) {
+        trip.calm = Math.max(0.3, trip.calm - 0.08 * dt);
+        if (trip.warned <= 0) { trip.warned = 12; landing.say(TEXT.wild, 3); }
+      }
+      if (!trip.told && trip.km >= rule.longest) { trip.told = true; landing.say(TEXT.enough, 5); }
+    } else if (trip && landing.parked) {
+      if (trip.km < rule.shortest) landing.say(TEXT.short, 4);
+      else {
+        money.pay(TEXT.paid, Math.round(Math.min(trip.km, rule.longest) * rule.each * trip.calm));
+        if (landing.sink <= rule.sink) money.pay('בונוס נחיתה רכה', rule.soft);
+      }
+      trip = null;
+    }
+  }
+
+  // ---------- Every frame ----------
+  function reset() { smoking = false; smoke.data.info.array.fill(-1e6); smoke.touch(); last = -1e6; trip = null; tilt = 0; }
+  function update(dt) {
+    const spec = PLANES[id], { gear } = LANDING, group = current.group;
+    spin = damp(spin, flight.crashed || landing.fuel <= 0 ? 0 : 16 + 60 * flight.throttle + (landing.grounded && !flight.throttle ? -4 : 0), 1.5, dt);
+    if (current.spin) current.spin(dt, spin);
+    views.spin(dt, spin);
+    if (gear.tilt) { // on the ground the tail wheel comes down when the plane is slow
+      tilt = damp(tilt, landing.grounded && flight.speed < 18 ? gear.tilt : 0, landing.grounded ? 3 : 6, dt);
+      const y = -gear.rest, z = gear.mainAt, c = Math.cos(tilt), s = Math.sin(tilt);
+      group.rotation.x = tilt; group.position.set(0, y - (y * c - z * s), z - (y * s + z * c));
+    }
+    if (spec.smoke && turbo.active && !flight.crashed) trail(dt, spec.smoke); else smoking = false;
+    smoke.mesh.visible = time.value - last < 14;
+    if (spec.passengers) carry(dt, spec.passengers);
+  }
+
+  return {
+    TEXT, owned: (one) => owned.has(one), choose, buy, clear, reset, update, twin, outline: models.outline, SHAPES: models.SHAPES, IDS,
+    gear: { pose: (...pose) => current.gear.pose(...pose) },
+    start(theShop) { shop = theShop; mount(id); shop.apply(); },
+    get id() { return id; }, get spec() { return PLANES[id]; }, get trip() { return trip; }, get model() { return current.group; }
+  };
+};

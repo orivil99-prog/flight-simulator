@@ -1,0 +1,275 @@
+// Fuel, landing gear, landing and rolling on the ground.
+// With the gear up and fuel in the tank nothing here changes how the plane flies.
+window.createLanding = function createLanding(parts) {
+  'use strict';
+  const { plane, flight, airport, turbo, missiles, gun, explosion, gear, speed, scene, sun, fly, keyboard, water, SETTINGS } = parts;
+  const { damp, clamp, degToRad } = THREE.MathUtils;
+  const TEXT = {
+    gear: { up: 'סגורים', moving: 'בתנועה', down: 'פתוחים', fixed: 'קבועים', skids: 'מגלשיים' },
+    tooFast: (most) => `מהר מדי לפתיחת הגלגלים. צריך להאט מתחת ל־${most} קמ"ש`, fixedGear: 'במטוס הזה הגלגלים תמיד פתוחים', skids: 'למסוק אין גלגלים, הוא נוחת על מגלשיים', fullHeli: 'הכול מלא. להמראה מחזיקים {W}', emptyHeli: 'הדלק נגמר. המסוק יורד לאט, צריך לנחות בשדה התעופה', onGround: 'על הקרקע הגלגלים נשארים פתוחים',
+    noFire: 'אי אפשר לירות על הקרקע', gearUp: 'הגלגלים סגורים. G פותח אותם',
+    low: 'הדלק נמוך. צריך לנחות בשדה התעופה ולתדלק', critical: 'הדלק כמעט נגמר!', empty: 'הדלק נגמר. אפשר לגלוש עד שדה התעופה',
+    stuck: 'הדלק נגמר מחוץ למסלול. R מתחיל טיסה חדשה', full: 'הכול מלא. להמראה מחזיקים {W}, ואז {down}',
+    start: 'להמראה: מחזיקים {W}', lift: 'עכשיו {down}, והמטוס ממריא', fold: 'G סוגר את הגלגלים',
+    bulletsLow: (n) => `נשארו ${n} כדורים`, bulletsEmpty: 'נגמרו הכדורים. ממלאים בשדה התעופה',
+    filling: (fuel, missiles, bullets, water) => [water && `ממלא מים ${water}`, fuel && `מתדלק ${fuel}`, missiles && `טוען טילים ${missiles}`, bullets && `טוען כדורים ${bullets}`].filter(Boolean).join('  •  '),
+    brake: '{S} בולם. עוצרים כאן כדי לתדלק ולמלא טילים',
+    stockLow: 'נשארו 2 טילים', stockEmpty: 'נגמרו הטילים. צריך לנחות בשדה התעופה ולמלא',
+    crash: { gear: 'הגלגלים לא היו פתוחים', fast: 'המהירות הייתה גבוהה מדי לנחיתה', steep: 'הנחיתה הייתה חזקה מדי', level: 'הכנפיים לא היו ישרות', place: 'נגעת בקרקע מחוץ לשדה התעופה', field: 'יצאת משטח שדה התעופה' }
+  };
+
+  let sinkBefore = 0, fuel = 1, wanted = 0, out = 0, grounded = false, pull = Infinity;
+  let pitch = 0, bank = 0, heading = 0, hop = 0, rise = 0, squash = 0, press = 0, since = 0, steer = 0, warned = 1, served = false, busy = false, lesson = '';
+  const euler = new THREE.Euler(0, 0, 0, 'YXZ'), forward = new THREE.Vector3(), spot = new THREE.Vector3(), push = new THREE.Vector3();
+
+  // ---------- Short messages ----------
+  const note = document.getElementById('note');
+  let left = 0;
+  const say = (words, seconds = 3) => { const text = keyboard.text(words); if (note.textContent !== text) note.textContent = text; left = seconds; };
+
+  function reset() {
+    fuel = 1; wanted = out = SETTINGS.gear.fixed ? 1 : 0; grounded = served = busy = false; pull = Infinity; hop = rise = squash = press = steer = 0; warned = 1; left = 0; lesson = ''; note.textContent = '';
+    gear.pose(out, 0, 0, 0); gauge();
+  }
+  // A new flight: the plane stands on its wheels. toward: the direction of the nose, radians.
+  function park(toward) {
+    reset();
+    wanted = out = 1; grounded = true; pitch = bank = 0; heading = toward; since = 1; lesson = 'start';
+    plane.quaternion.setFromEuler(euler.set(0, heading, 0)); plane.position.y = SETTINGS.gear.rest;
+    gear.pose(1, 0, 0, 0);
+  }
+  // The first take-off is explained step by step. Other messages come first.
+  const hint = (text) => { if (left <= 0 || [TEXT.start, TEXT.lift].map(keyboard.text).includes(note.textContent)) say(text, 0.5); };
+  function teach() {
+    if (!lesson) return;
+    if (grounded && lesson !== 'fold') {
+      if (kmh(flight.speed) > SETTINGS.ground.takeoff - 15) lesson = 'lift';
+      hint(lesson === 'lift' ? TEXT.lift : TEXT.start);
+    } else if (!grounded) {
+      if (!wanted || SETTINGS.gear.fixed) lesson = '';
+      else if (plane.position.y > 40) { say(TEXT.fold, 5); lesson = ''; }
+      else lesson = 'fold';
+    } else lesson = '';                                       // landed again before that
+  }
+  const kmh = (v) => v * 3.6;
+  const gearState = () => (out === wanted ? (out ? 'down' : 'up') : 'moving');
+
+  function toggleGear() {
+    if (SETTINGS.gear.fixed) say(fly.heli ? TEXT.skids : TEXT.fixedGear);
+    else if (grounded) say(TEXT.onGround);
+    else if (!wanted && kmh(flight.speed) > SETTINGS.gear.fastest) say(TEXT.tooFast(SETTINGS.gear.fastest));
+    else wanted = 1 - wanted;
+  }
+
+  // ---------- Fuel ----------
+  function burn(dt, boosted) {
+    if (grounded && flight.throttle === 0 && flight.speed < 0.5) return;             // standing still costs nothing
+    const { minutes, idle, turbo: times } = SETTINGS.fuel, use = idle + (1 - idle) * flight.throttle * 2;   // 1 at medium throttle
+    fuel = Math.max(0, fuel - dt / (minutes * 60) * use * (boosted ? times : 1));
+  }
+
+  // ---------- In the air: the new speed ----------
+  function airSpeed(dt, boosted) {
+    const v = flight.speed, slower = 1 - SETTINGS.gear.drag * out;
+    if (fuel <= 0) { // only the weight of the plane pulls it
+      forward.set(0, 0, -1).applyQuaternion(plane.quaternion);
+      const { ratio, at } = SETTINGS.glide;
+      return Math.max(0, v + (-9.8 * forward.y - 9.8 / ratio * (v / at) ** 2 * (1 + out * SETTINGS.gear.drag * 3)) * dt);
+    }
+    let next = damp(v, (boosted ? turbo.SETTINGS.speed : flight.throttle * fly.max) * slower, boosted ? turbo.SETTINGS.push : fly.push, dt);
+    if (pull < Infinity) { // just after take-off the engine does not suddenly pull much harder
+      next = Math.min(next, v + pull * dt);
+      pull += SETTINGS.ground.ease * dt;
+      if (pull > 160) pull = Infinity;
+    }
+    return next;
+  }
+
+  // Close above the airfield, with the wheels down, the air under the wings softens a steep descent.
+  // A gentle descent stays as it is, so the plane does not float along the runway.
+  function cushion(before, dt) {
+    const height = plane.position.y - SETTINGS.gear.rest, { from, part, gentle } = SETTINGS.cushion, extra = before.y - plane.position.y - gentle * dt;
+    if (out < 1 || extra <= 0 || height > from || !airport.under(plane.position.x, plane.position.z)) return;
+    plane.position.y += extra * part * Math.min(1, 1.5 * (1 - Math.max(0, height) / from));
+  }
+  // When the main wheels are in front of the middle (planes with a tail wheel), raising the nose lets the middle come lower.
+  const floor = () => (out < 1 ? SETTINGS.gear.belly || 1.5 : SETTINGS.gear.mainAt < 0 ? SETTINGS.gear.rest + SETTINGS.gear.mainAt * clamp(forward.set(0, 0, -1).applyQuaternion(plane.quaternion).y, 0, 0.5) : SETTINGS.gear.rest);
+
+  // The plane reached the ground. Returns what was wrong, or '' for a good landing.
+  function touch(before, dt) {
+    const { x, z } = plane.position, place = airport.under(x, z), limit = SETTINGS.landing, sink = (before.y - plane.position.y) / dt;
+    euler.setFromQuaternion(plane.quaternion, 'YXZ');
+    if (out < 1) return place ? TEXT.crash.gear : ' ';
+    if (!place) return x < 0 ? ' ' : TEXT.crash.place;             // in the sea it is simply a crash
+    if (kmh(flight.speed) > limit.fastest) return TEXT.crash.fast;
+    if (Math.abs(euler.z) > degToRad(limit.bank) || euler.x > degToRad(limit.nose)) return TEXT.crash.level;
+    if (sink > limit.sink) return TEXT.crash.steep;
+    pitch = euler.x; heading = euler.y; bank = euler.z;
+    sinkBefore = sink;
+    grounded = true; served = false; since = 0; hop = 0; press = -sink * 0.9;
+    rise = sink > limit.bounce ? sink * 0.85 : 0;
+    flight.pitch = flight.roll = flight.yaw = 0;
+    smoke(sink);
+    say(TEXT.brake, 4);
+    return '';
+  }
+  function smoke(sink) {
+    for (const side of [-1, 1]) for (let i = 0; i < 8 + sink * 3; i++) {
+      spot.set(side * (SETTINGS.gear.side || 1.45) + (Math.random() - 0.5) * 0.4, 0, SETTINGS.gear.mainAt + Math.random() * 2).applyQuaternion(plane.quaternion).add(plane.position); spot.y = 0.4;
+      push.set(0, 0, -1).applyQuaternion(plane.quaternion).multiplyScalar(flight.speed * (0.35 + Math.random() * 0.5)); push.y = 0.8 + Math.random();
+      explosion.puff(spot, push);
+    }
+  }
+
+  // ---------- On the ground ----------
+  // keys: { brake, steer (1 = left), lift }. Returns what went wrong, or ''.
+  function roll(dt, keys) {
+    const g = SETTINGS.ground, place = airport.under(plane.position.x, plane.position.z);
+    if (!place) return TEXT.crash.field;
+    since += dt;
+    const target = fuel > 0 ? flight.throttle * fly.max : 0;
+    let v = flight.speed;
+    if (target > v) v = Math.min(target, v + Math.min(g.push, (target - v) * 0.5 + 0.3) * dt);
+    else v = Math.max(target, v - (g.friction + v * v * g.air) * dt);
+    if (flight.throttle === 0 && keys.brake) v = Math.max(0, v - g.brakes * dt);
+    if (place === 'grass' && v > g.grass) v = Math.max(g.grass, v - g.grassBrakes * dt);
+    flight.speed = v;
+
+    steer = damp(steer, keys.steer, 6, dt);
+    heading += steer * Math.min(g.steer * Math.min(1, v / 5), g.sideways / Math.max(v, 1)) * dt;
+    const raise = keys.lift && kmh(v) > g.noseUp;
+    pitch = raise ? Math.min(degToRad(11), pitch + 0.22 * dt) : damp(pitch, 0, 2.5, dt);
+    bank = damp(bank, 0, 6, dt);
+
+    // Bounces, and the springs of the legs.
+    if (hop > 0 || rise > 0) {
+      hop += rise * dt; rise -= 9.8 * dt;
+      if (hop <= 0) { hop = 0; const hit = -rise; press -= hit * 0.7; if (hit > 0.7) smoke(hit * 0.5); rise = hit > 0.9 ? hit * 0.35 : 0; }
+    }
+    press += (-squash * 130 - press * 11) * dt; squash += press * dt;
+    const dip = clamp(-squash, -0.05, 0.2);
+
+    plane.quaternion.setFromEuler(euler.set(pitch, heading, bank));
+    forward.set(-Math.sin(heading), 0, -Math.cos(heading));
+    plane.position.addScaledVector(forward, v * dt);
+    plane.position.y = SETTINGS.gear.rest + hop - dip + Math.max(0, Math.sin(pitch)) * SETTINGS.gear.mainAt;
+    gear.pose(1, dip, v * dt, steer * 0.5);
+
+    if (raise && hop === 0 && since > 0.5 && pitch > degToRad(4) && kmh(v) > g.takeoff && flight.throttle > 0.3) {
+      grounded = false; pull = g.push; flight.pitch = 0.15; squash = press = 0;
+    }
+    return '';
+  }
+
+  // ---------- The helicopter on the ground (see heli.js) ----------
+  function stand(dt) {
+    since += dt;
+    press += (-squash * 130 - press * 11) * dt; squash += press * dt;
+    pitch = damp(pitch, 0, 6, dt); bank = damp(bank, 0, 6, dt);
+    const dip = clamp(-squash, -0.05, 0.15);
+    plane.quaternion.setFromEuler(euler.set(pitch, heading, bank));
+    plane.position.y = SETTINGS.gear.rest - dip;
+    gear.pose(1, dip, 0, 0);
+  }
+  function lift() { grounded = false; squash = press = 0; plane.position.y = SETTINGS.gear.rest + 0.02; gear.pose(1, 0, 0, 0); }
+
+  // ---------- Every frame ----------
+  function update(dt) {
+    if (!grounded && out !== wanted) {
+      out = clamp(out + Math.sign(wanted - out) * dt / SETTINGS.gear.seconds, 0, 1);
+    }
+    if (!grounded) gear.pose(out, 0, 0, 0);
+    if ((left -= dt) <= 0 && note.textContent) note.textContent = '';
+    if (flight.crashed) { note.textContent = ''; shade(); return; }
+
+    const { low, critical, fill } = SETTINGS.fuel, place = airport.under(plane.position.x, plane.position.z);
+    busy = false;
+    if (grounded && flight.speed < 0.5 && (place === 'runway' || place === 'paved' || (place && fly.heli))) {
+      const loading = gun.rearm(dt), wet = water.rearm(dt), rearming = missiles.rearm(dt) || loading || wet;
+      if (fuel < 0.99 || rearming) {
+        const { stock, SETTINGS: { stock: most } } = missiles;
+        busy = fuel < 0.99; served = true;
+        say(TEXT.filling(busy && `${Math.floor(fuel * 100)}%`, stock < most && `${stock}/${most}`, loading && `${gun.ammo}/${gun.SETTINGS.ammo}`, wet && `${Math.floor(water.amount * 100)}%`) || (fly.heli ? TEXT.fullHeli : TEXT.full), 0.5);
+        fuel = Math.min(1, fuel + dt / fill);
+      }
+      else { fuel = 1; if (served) { served = false; say(fly.heli ? TEXT.fullHeli : TEXT.full, 5); } }
+      if (fuel >= low) warned = 1;
+    } else if (fuel <= 0) { if (warned > 0 || grounded) say(grounded && flight.speed < 0.5 ? TEXT.stuck : fly.heli ? TEXT.emptyHeli : TEXT.empty, 6); warned = 0; }
+    else if (fuel <= critical && warned > critical) { warned = critical; say(TEXT.critical, 4); }
+    else if (fuel <= low && warned > low) { warned = low; say(TEXT.low, 5); }
+    else if (!wanted && !grounded && left <= 0 && plane.position.y < 120 && kmh(flight.speed) < SETTINGS.gear.fastest) {
+      // Coming in to land with the wheels still inside.
+      forward.set(0, 0, -1).applyQuaternion(plane.quaternion);
+      const away = (airport.z - plane.position.z) * Math.sign(forward.z);
+      if (Math.abs(plane.position.x - airport.x) < 150 && away > 600 && away < 2600 && Math.abs(forward.z) > 0.9 && forward.y < 0) say(TEXT.gearUp, 1.5);
+    }
+    teach();
+    gauge(); shade();
+  }
+
+  // ---------- The gauge ----------
+  const box = document.getElementById('fuel'), bar = box.querySelector('i');
+  function gauge() {
+    bar.style.transform = `scaleX(${fuel.toFixed(3)})`;
+    const state = busy ? 'filling' : fuel <= 0 ? 'empty' : fuel <= SETTINGS.fuel.critical ? 'critical' : fuel <= SETTINGS.fuel.low ? 'low' : 'ok';
+    if (box.dataset.state !== state) box.dataset.state = state;
+  }
+
+  // ---------- The soft shadow under the plane, close to the ground ----------
+  const canvas = document.createElement('canvas'); canvas.width = canvas.height = 256;
+  {
+    const g = canvas.getContext('2d'), at = ([x, z]) => [128 + x * 18, 128 + z * 18];
+    g.filter = 'blur(5px)'; g.fillStyle = '#fff';
+    for (const shape of [[[-0.2, -5], [0.2, -5], [0.75, -1.5], [0.95, 0.5], [0.6, 4.3], [-0.6, 4.3], [-0.95, 0.5], [-0.75, -1.5]],
+      [[0, -1.6], [5.4, 1.6], [5.4, 2.6], [0, 1.7], [-5.4, 2.6], [-5.4, 1.6]], [[0, 2.4], [2.2, 3.6], [2.2, 4.4], [0, 4], [-2.2, 4.4], [-2.2, 3.6]]]) {
+      g.beginPath(); shape.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...at(p))); g.fill();
+    }
+  }
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(256 / 18, 256 / 18).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0x0c1218, alphaMap: new THREE.CanvasTexture(canvas), transparent: true, depthWrite: false }));
+  shadow.visible = false; scene.add(shadow);
+  const jetShadow = shadow.material.alphaMap;
+  let shadowSize = 1;
+  // draw(g, size of the picture): the outline of another plane, white, around the middle. metres: the size of the picture in the world.
+  function silhouette(draw, metres) {
+    if (shadow.material.alphaMap !== jetShadow) shadow.material.alphaMap.dispose();
+    if (!draw) { shadow.material.alphaMap = jetShadow; shadowSize = 1; return; }
+    const picture = document.createElement('canvas'); picture.width = picture.height = 256;
+    const g = picture.getContext('2d'); g.filter = 'blur(4px)'; g.translate(128, 128); draw(g, 256);
+    shadow.material.alphaMap = new THREE.CanvasTexture(picture); shadowSize = metres / (256 / 18);
+  }
+  function shade() {
+    const { x, y, z } = plane.position, high = y - SETTINGS.gear.rest;
+    shadow.visible = !flight.crashed && x > 0 && high < 45;
+    if (!shadow.visible) return;
+    euler.setFromQuaternion(plane.quaternion, 'YXZ');
+    shadow.position.set(x - sun.x / sun.y * y, 0.06, z - sun.z / sun.y * y);
+    shadow.rotation.y = euler.y; shadow.scale.set(Math.max(0.25, Math.abs(Math.cos(euler.z))) * shadowSize, 1, shadowSize);
+    shadow.material.opacity = 0.62 * (1 - clamp(high / 45, 0, 1));
+  }
+
+  // Another plane now stands here (see hangar.js).
+  function changed() { squash = press = hop = rise = 0; gear.pose(1, 0, 0, 0); plane.position.y = SETTINGS.gear.rest; lesson = 'start'; }
+  const parked = () => grounded && flight.speed < 0.5 && !flight.crashed && (['runway', 'paved'].includes(airport.under(plane.position.x, plane.position.z)) || (!!fly.heli && !!airport.under(plane.position.x, plane.position.z)));
+  return {
+    get parked() { return parked(); }, get sink() { return sinkBefore; }, changed, silhouette,
+    SETTINGS, TEXT, reset, park, toggleGear, burn, airSpeed, cushion, floor, touch, roll, stand, lift, update, say, gearState,
+    get grounded() { return grounded; }, get fuel() { return fuel; }, set fuel(v) { fuel = v; }, get gear() { return out; }
+  };
+};
+
+// ---------- All settings of the fuel, the gear and the landing ----------
+window.LANDING = {
+  start: { from: 60, toward: Math.PI },                                          // a new flight: metres from the north end of the runway, the nose to the south (the city)
+  fuel: { minutes: 6, idle: 0.4, turbo: 4, low: 0.25, critical: 0.1, fill: 8 },  // minutes: at medium throttle; idle: part used at zero throttle; fill: seconds
+  gear: { seconds: 2, fastest: 450, drag: 0.12, rest: 1.75, mainAt: 0.7 },       // km/h; drag: this much slower; rest: height of the plane on its wheels
+  landing: { fastest: 380, sink: 7, bounce: 1.8, bank: 22, nose: 28 },           // km/h, m/s, m/s, degrees
+  cushion: { from: 18, part: 0.75, gentle: 2 },                                  // metres above the airfield, part of the extra sinking that it takes away, m/s
+  ground: {
+    push: 8, friction: 0.9, air: 0.00035, brakes: 8, ease: 30,                   // m/s2
+    grass: 7, grassBrakes: 16,                                                   // m/s, m/s2
+    steer: 0.55, sideways: 5,                                                    // radians per second, m/s2
+    noseUp: 170, takeoff: 210                                                    // km/h
+  },
+  glide: { ratio: 11, at: 78 }                                                   // metres forward for each metre down, at this speed (m/s)
+};
