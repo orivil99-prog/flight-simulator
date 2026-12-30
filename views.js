@@ -102,19 +102,25 @@ window.createViews = function createViews(renderer, camera, plane, sun, normal) 
   put(blades, new THREE.CircleGeometry(1.9, 48), discPaint);
   const arms = [0, 1, 2].map(() => { const arm = new THREE.Group(); blades.add(arm); put(arm, new THREE.PlaneGeometry(0.17, 1.9).translate(0, 0.95, 0), bladePaint); return arm; });
 
+  // The unicorn: its head, ears, mane and horn (see unicorn.js). Built only when it is needed.
+  let horse = null;
+  function mount(on) {
+    if (on && !horse) { horse = createUnicorn(plane.userData.workshop).cabin(); horse.group.position.set(0, -2, 0.55); horse.group.rotation.x = -0.07; cabin.add(horse.group); }
+    if (horse) horse.group.visible = on;
+  }
   // The seat of each plane: distance of the camera, place of the eyes, and what is seen from the cockpit.
   const normalList = SETTINGS.list.map(({ back, up }) => ({ back, up }));
   function suit({ size, eye, cabin: look2, dial: [last, step] }) {
     SETTINGS.list.forEach((v, i) => { v.back = normalList[i].back * size; v.up = normalList[i].up * size; });
     SETTINGS.eye = eye; SETTINGS.arc = 3 * size;
-    nose.material.color.setHex(look2.nose); nose.visible = glare.visible = !look2.airliner && !look2.heli; copter.visible = !!look2.heli;
+    nose.material.color.setHex(look2.nose); nose.visible = glare.visible = !look2.airliner && !look2.heli && !look2.unicorn; mount(!!look2.unicorn); copter.visible = !!look2.heli;
     nose.scale.x = look2.propeller ? 0.62 : 0.5; glare.scale.x = look2.propeller ? 0.1 : 0.22;
-    for (const part of jetOnly) part.visible = !look2.airliner && !look2.heli;
+    for (const part of jetOnly) part.visible = !look2.airliner && !look2.heli && !look2.unicorn;
     airliner.visible = !!look2.airliner; blades.visible = !!look2.propeller;
     arms.forEach((arm, i) => { arm.visible = i < (look2.propeller || 0); arm.children[0].rotation.z = 0; arm.rotation.z = i * Math.PI * 2 / (look2.propeller || 1); });
     speedDial.scale(last, step);
   }
-  function spin(dt, speed) { over.rotation.y += speed * 0.6 * dt; overPaint.opacity = Math.max(0.13, Math.min(1, 1 - (speed - 12) / 30)); blades.rotation.z -= speed * dt; bladePaint.opacity = Math.max(0.12, Math.min(1, 1 - (speed - 8) / 22)); }
+  function spin(dt, speed) { if (horse) horse.spin(dt); over.rotation.y += speed * 0.6 * dt; overPaint.opacity = Math.max(0.13, Math.min(1, 1 - (speed - 12) / 30)); blades.rotation.z -= speed * dt; bladePaint.opacity = Math.max(0.12, Math.min(1, 1 - (speed - 8) / 22)); }
 
   // ---------- Instruments ----------
   const board = new THREE.Group();

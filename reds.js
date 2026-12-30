@@ -14,9 +14,9 @@ window.createReds = function createReds(parts) {
     most: 60,                        // people at the same time, those in the boats included
     // Metres, metres a second, hits (a bullet is 1), people, dollars. far: where it starts, west of the beach.
     kinds: {
-      raft: { long: 8, wide: 3.4, high: 2.4, speed: 15, turn: 0.7, health: 10, crew: 4, prize: 50, far: 1700, sinks: 5 },
-      boat: { long: 15, wide: 5, high: 4, speed: 11.5, turn: 0.45, health: 45, crew: 8, prize: 120, far: 1500, sinks: 8 },
-      ship: { long: 90, wide: 15, high: 17, speed: 9, turn: 0.1, health: 200, crew: 0, prize: 600, far: 1900, sinks: 18 }
+      raft: { long: 8, wide: 3.4, high: 2.4, speed: 15, turn: 0.7, health: 7, crew: 4, prize: 50, far: 1700, sinks: 5 },
+      boat: { long: 15, wide: 5, high: 4, speed: 11.5, turn: 0.45, health: 28, crew: 8, prize: 120, far: 1500, sinks: 8 },
+      ship: { long: 90, wide: 15, high: 17, speed: 9, turn: 0.1, health: 130, crew: 0, prize: 600, far: 1900, sinks: 18 }
     },
     missile: 50, shipBullet: 0.25,   // what a missile takes, and a bullet from a ship
     ship: { stops: 950, first: 15, every: 32 }, // metres from the beach; seconds until it sends a small boat, and between them
@@ -270,7 +270,8 @@ window.createReds = function createReds(parts) {
   }
   const standing = (p) => (p.state === 'run' || p.state === 'jump') && !p.leaving;
   // One bullet, on its way in this frame. Returns what it reached, or null.
-  function bullet(from, to) {
+  // power: how many bullets it counts for.
+  function bullet(from, to, power = 1) {
     const boat = boatOn(from, to, 0.6);
     let found = null, best = boat ? boat.t : Infinity;
     step.subVectors(to, from);
@@ -281,7 +282,7 @@ window.createReds = function createReds(parts) {
       if (t < best && go.copy(from).addScaledVector(step, t).distanceTo(p.chest.position) < SETTINGS.person.touch) { best = t; found = p; }
     }
     if (found) { fall(found, step); return { place: found.chest.position, person: found }; }
-    if (boat) { harm(boat.boat, boat.boat.kind === 'ship' ? SETTINGS.shipBullet : 1, boat.place); return { place: boat.place, boat: boat.boat }; }
+    if (boat) { harm(boat.boat, boat.boat.kind === 'ship' ? SETTINGS.shipBullet * power : power, boat.place); return { place: boat.place, boat: boat.boat }; }
     return null;
   }
   // Something reached the ground here: a bullet, or a missile.
@@ -290,15 +291,15 @@ window.createReds = function createReds(parts) {
     for (const p of people) if (standing(p) && Math.hypot(p.position.x - place.x, p.position.z - place.z) < reach && place.y < 6) { fall(p, go.subVectors(p.position, place)); count++; }
     return count;
   }
-  function missile(from, to) {
+  function missile(from, to, power = SETTINGS.missile) {
     const found = boatOn(from, to, 2.5);
-    if (found) harm(found.boat, SETTINGS.missile, found.place);
+    if (found) harm(found.boat, power, found.place);
     return found;
   }
-  function blast(place) {
-    ground(place, SETTINGS.blast);
+  function blast(place, power = SETTINGS.missile, reach = SETTINGS.blast) {
+    ground(place, reach);
     const found = boatOn(place, place, 5);
-    if (found) harm(found.boat, SETTINGS.missile, found.place);
+    if (found) harm(found.boat, power, found.place);
   }
 
   // ---------- Starting ----------

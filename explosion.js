@@ -9,7 +9,7 @@ window.createExplosion = function createExplosion(scene, atmosphere, speed, hits
     smokeEvery: 0.17, flameEvery: 0.1,           // seconds between puffs while the wreck burns
     seaFire: 7,                                  // seconds that fuel burns on the water
     jolt: 1,                                     // camera shake
-    burst: { drone: [22, 40, 14], missile: [12, 24, 0] }, // fire, sparks and pieces of a hit in the air, and on a wall
+    burst: { drone: [22, 40, 14], missile: [12, 24, 0], rocket: [5, 10, 0] }, // fire, sparks and pieces of a hit in the air, and on a wall
     bigger: { from: 300, power: 0.6, most: 4 }   // far bursts are drawn larger, like the far drones
   };
   const FALLING = 60, MOST = 700, LAYER = 2, SMOKE = 0, SPARK = 1, FLASH = 2, RING = 3, GLOW = 4;
@@ -164,8 +164,9 @@ window.createExplosion = function createExplosion(scene, atmosphere, speed, hits
   }
   // A drone or a missile explodes. Many of these can run at the same time.
   function burst(position, push, drone) {
-    const [fire, sparks, parts] = SETTINGS.burst[drone ? 'drone' : 'missile'], { from, power, most } = SETTINGS.bigger;
-    const s = Math.min(most, Math.max(1, position.distanceTo(eye) / from) ** power) * (drone ? 1 : 0.7);
+    const small = drone === 'rocket'; if (small) drone = false;       // one of many: smaller (see gunship.js)
+    const [fire, sparks, parts] = SETTINGS.burst[small ? 'rocket' : drone ? 'drone' : 'missile'], { from, power, most } = SETTINGS.bigger;
+    const s = Math.min(most, Math.max(1, position.distanceTo(eye) / from) ** power) * (small ? 0.5 : drone ? 1 : 0.7);
     add({ kind: FLASH, position: position.clone(), velocity: vector(0, 0, 0), from: 22 * s, to: 55 * s, life: 0.3 });
     for (let i = 0; i < fire; i++) {
       const way = direction(drone ? -1 : -0.1);
@@ -185,7 +186,7 @@ window.createExplosion = function createExplosion(scene, atmosphere, speed, hits
     pieces.instanceColor.needsUpdate = true;
     heard(drone ? 'drone' : 'ground', position, !drone && position.x < 0 && position.y < 2);
     const near = position.distanceTo(eye);
-    if (near < 350) speed.jolt(0.5 * (1 - near / 350));
+    if (near < 350) speed.jolt((small ? 0.2 : 0.5) * (1 - near / 350));
   }
   // A bullet hits a drone, or a wall and the ground.
   function chip(position, push, metal) {

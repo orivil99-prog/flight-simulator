@@ -51,7 +51,8 @@ window.createRadar = function createRadar(airport) {
       if (spot.behind - behind > Math.PI || spot.age > SETTINGS.sweep * 1.3 && spot.age < Infinity) {
         spot.x = p.x; spot.z = p.z; spot.up = p.y - me.y; spot.height = p.y; spot.age = 0;
       }
-      spot.behind = behind;
+      spot.behind = behind; spot.hunter = !!drone.hunter;
+      if (drone.hunter) { spot.x = p.x; spot.z = p.z; spot.up = p.y - me.y; spot.height = p.y; spot.age = 0; }   // those who chase me are always seen (see threat.js)
     }
     for (const [drone, spot] of seen) {
       spot.age += dt;
@@ -164,6 +165,10 @@ window.createRadar = function createRadar(airport) {
         continue;
       }
       const x = sin * d / range * R, y = -cos * d / range * R;
+      if (spot.hunter) {
+        const lit = performance.now() % 500 < 260; g.fillStyle = lit ? '#ffb02e' : '#ff3a22'; g.beginPath(); g.arc(x, y, lit ? 5 : 3.6, 0, TURN); g.fill();
+        continue;
+      }
       if (spot.age < 0.5) { g.fillStyle = `rgba(${RED}, ${(0.35 * (1 - spot.age * 2)).toFixed(2)})`; g.beginPath(); g.arc(x, y, 8, 0, TURN); g.fill(); }
       g.fillStyle = `rgba(${RED}, ${bright.toFixed(2)})`;
       g.beginPath(); g.arc(x, y, 3.2, 0, TURN); g.fill();

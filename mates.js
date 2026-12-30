@@ -136,6 +136,8 @@ window.createMates = function createMates(parts) {
     }
     mate.bend.crossVectors(mate.axis, news.speed).multiplyScalar(mate.spin);   // how his way bends, for aiming at him
     mate.news = news;
+    mate.extra = Array.isArray(d.j) && d.j.length === 4 && d.j.every((n) => Number.isFinite(n) && Math.abs(n) < 1e6) ? d.j : null;   // the gun of the attack helicopter (see gunship.js)
+    parts.threat.heard(d, mate);
     wear(mate, Object.hasOwn(PLANES, d.m) ? d.m : 'jet');
     if (d.c && !mate.crashed && !mate.fresh) explosion.burst(news.position, vector().copy(news.speed).multiplyScalar(0.1), null);
     if (!d.c && mate.crashed) mate.fresh = true;                    // he starts again: at once in the new place
@@ -175,6 +177,8 @@ window.createMates = function createMates(parts) {
       model.gear.pose(mate.gear, 0, news.ground && moving ? news.speed.length() * dt : 0, 0);
       if (model.spin) model.spin(dt, news.engine || !news.ground ? 16 + 60 * news.engine : 0);
       mate.turbo = damp(mate.turbo, news.turbo, 8, dt);
+      const { rainbow } = PLANES[mate.look.type];
+      if (rainbow) hangar.rainbow.follow(mate, wish.set(...rainbow).applyQuaternion(mate.quaternion).add(mate.position), nose, news.turbo > 0.3 && !mate.crashed && !mate.lost, dt);
       for (const flame of flames) { const { size } = flame.userData; flame.visible = mate.turbo > 0.03; flame.scale.set(size, size, size * mate.turbo * (4.6 + Math.random() * 0.8)); }
       // The shadow: only close above flat ground.
       const high = mate.position.y, close = high < 40 && !mate.crashed && !city.solidAt(wish.set(mate.position.x, 0.3, mate.position.z), 0);
@@ -216,7 +220,7 @@ window.createMates = function createMates(parts) {
     const { position: p, quaternion: q } = plane, v = waiting ? [0, 0, 0] : speed.toArray();
     net.send('p', {
       T: Math.round(sentAt), a: p.toArray().map((n) => round(n, 100)), q: q.toArray().map((n) => round(n, 10000)), v: v.map((n) => round(n, 10)), m: hangar.id,
-      g: landing.gear > 0.5 ? 1 : 0, t: round(turbo.strength, 10), e: round(flight.throttle, 10), o: landing.grounded ? 1 : 0, c: flight.crashed ? 1 : 0, w: waiting ? 1 : 0, ...duel().news()
+      g: landing.gear > 0.5 ? 1 : 0, t: round(turbo.strength, 10), e: round(flight.throttle, 10), o: landing.grounded ? 1 : 0, c: flight.crashed ? 1 : 0, w: waiting ? 1 : 0, ...parts.gunship.news(), ...parts.threat.news(), ...duel().news()
     });
   }
   // After my plane has moved.

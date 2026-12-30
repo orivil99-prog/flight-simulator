@@ -12,6 +12,7 @@ window.createAim = function createAim(camera, plane, hits) {
     lock: 3,            // seconds that the dot stays on the drone
     warn: 1,            // it blinks during the last second
     rest: 1,            // seconds before it can start again
+    easy: { near: 14, keep: 22, closing: 0.4, lock: 6 }, // the same for a hunter (see threat.js): quicker, and it stays longer
     back: 0.3,          // seconds to glide back to the middle
     next: { near: 11, closing: 0.4 } // after a shot: degrees from the crosshair to look for the next drone, and seconds to glide to it
   };
@@ -44,6 +45,7 @@ window.createAim = function createAim(camera, plane, hits) {
     }
     return true;
   }
+  const of = (name) => (target && target.hunter ? SETTINGS.easy : SETTINGS)[name];
   const angle = (place, nose) => THREE.MathUtils.radToDeg(way.subVectors(place, plane.position).angleTo(nose));
 
   function lose() {
@@ -59,8 +61,8 @@ window.createAim = function createAim(camera, plane, hits) {
     for (const drone of drones) {
       if (drone === last && onlyFree || drone.position.distanceTo(plane.position) > SETTINGS.range) continue;
       const a = angle(drone.position, nose), busy = taken.has(drone);
-      if (a >= near || (busy && onlyFree)) continue;
-      const order = a + (busy ? 1000 : 0);
+      if (a >= (drone.hunter ? Math.max(near, SETTINGS.easy.near) : near) || (busy && onlyFree)) continue;
+      const order = a / (drone.hunter ? 2 : 1) + (busy ? 1000 : 0);
       if (order < best && onScreen(drone.position, spot).seen && free(drone.position)) { best = order; found = drone; }
     }
     return found;
@@ -93,12 +95,12 @@ window.createAim = function createAim(camera, plane, hits) {
       const far = target.position.distanceTo(plane.position);
       onScreen(target.position, spot);
       const good = spot.seen && far < SETTINGS.range * 1.05 && free(target.position)
-        && (state === 'locked' || angle(target.position, nose) < SETTINGS.keep);
-      if (!good || (state === 'locked' && time >= SETTINGS.lock)) lose();
+        && (state === 'locked' || angle(target.position, nose) < of('keep'));
+      if (!good || (state === 'locked' && time >= of('lock'))) lose();
       else if (state === 'closing' && time >= closing) { state = 'locked'; time -= closing; }
     } else if (rest <= 0) {
       target = pick(drones, taken, nose, SETTINGS.near, false);
-      if (target) { onScreen(target.position, spot); state = 'closing'; time = 0; closing = SETTINGS.closing; start = middle; }
+      if (target) { onScreen(target.position, spot); state = 'closing'; time = 0; closing = of('closing'); start = middle; }
     }
     if (state === 'back' && time >= SETTINGS.back) state = 'searching';
     draw();
@@ -127,14 +129,14 @@ window.createAim = function createAim(camera, plane, hits) {
     lock.style.visibility = middle.seen || state === 'locked' ? '' : 'hidden';
     move(lock, x, y);
     if (lock.dataset.state !== state) lock.dataset.state = state;
-    const remains = state === 'locked' ? 1 - time / SETTINGS.lock : 0;
+    const remains = state === 'locked' ? 1 - time / of('lock') : 0;
     ring.style.strokeDashoffset = (AROUND * (1 - remains)).toFixed(1);
     dot.setAttribute('r', state === 'locked' ? 5.5 : state === 'closing' ? 3 + 2.5 * Math.min(1, time / closing) : 2.5);
-    const ending = state === 'locked' && SETTINGS.lock - time < SETTINGS.warn;
+    const ending = state === 'locked' && of('lock') - time < SETTINGS.warn;
     lock.style.opacity = ending && blink % 0.2 < 0.09 ? 0.25 : 1;
     const words = target ? `${(target.position.distanceTo(plane.position) / 1000).toFixed(1)} ק"מ` : '';
     if (text.textContent !== words) text.textContent = words;
   }
 
-  return { SETTINGS, toggle, reset, fired, update, free, get on() { return on; }, get state() { return state; }, get target() { return target; }, get locked() { return state === 'locked' && !onward ? target : null; } };
+  return { SETTINGS, toggle, reset, fired, update, free, show() { if (!on) toggle(); }, get on() { return on; }, get state() { return state; }, get target() { return target; }, get locked() { return state === 'locked' && !onward ? target : null; } };
 };

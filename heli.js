@@ -12,6 +12,8 @@ window.createHelicopter = function createHelicopter(parts) {
   // What moves: metres per second to the front, to the right and up. power: 0 = the rotor rests, 1 = it can lift.
   const state = { front: 0, side: 0, up: 0, turn: 0, heading: 0, pitch: 0, bank: 0, power: 0, taught: false };
   // A stunt: { kind, way, time, turned }. It turns the helicopter for a moment, and then it flies on as before.
+  // The attack helicopter drops flares when X is pressed without a direction (see gunship.js).
+  let answered = false;
   let trick = null, rest = 0, held = 0, told = false, asked = 0, used = false, frontWas = 0;
   const view = new THREE.Quaternion();                              // where the camera looks: calmer than the helicopter itself
   const { smoothstep, lerp } = THREE.MathUtils;
@@ -51,6 +53,9 @@ window.createHelicopter = function createHelicopter(parts) {
     rest -= dt;
     // The key to the front is often held already: with X it waits a moment, maybe another direction comes.
     const fresh = keys.front && keys.front !== frontWas; frontWas = keys.front;
+    if (s.flares && keys.trick && !asked) answered = false;
+    // A short press, or a long one without a direction. A direction that is held to the side means a stunt.
+    if (s.flares && asked && !answered && !used && (!keys.trick || (asked > 0.45 && !keys.front && !keys.side && !keys.turn))) { answered = true; parts.flare(); }
     if (!keys.trick) { asked = 0; used = false; } else { asked += dt; if (fresh) used = false; }
     if (keys.trick && !trick && rest <= 0 && engine) begin(keys.side || keys.turn ? keys : { front: used || (!fresh && asked < 0.22) ? 0 : keys.front, wait: used || asked < 0.5 }, high);
     let extraPitch = 0, extraBank = 0, circle = null;
@@ -137,9 +142,9 @@ window.createHelicopter = function createHelicopter(parts) {
   // X and a direction: which stunt?
   function begin(keys, high) {
     const kind = keys.side ? 'roll' : keys.turn ? 'spin' : keys.front > 0 ? 'flip' : keys.front < 0 ? 'loop' : '';
-    if (!kind) { if (!told && !keys.wait) { told = true; landing.say(TEXT.tricks, 6); } return; }
-    if (high < settings().room) { landing.say(TEXT.low, 1.5); rest = 0.5; return; }
-    used = true;
+    if (!kind) { if (!told && !keys.wait && !settings().flares) { told = true; landing.say(TEXT.tricks, 6); } return; }
+    if (high < settings().room) { landing.say(TEXT.low, 1.5); rest = 0.5; answered = true; return; }
+    used = answered = true;
     trick = { kind, way: keys.side || keys.turn, time: 0, turned: 0, speed: Math.max(state.front, 20) };
     landing.say(TEXT[kind], 1.2);
   }

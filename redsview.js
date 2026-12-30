@@ -302,7 +302,7 @@ window.createRedsView = function createRedsView(parts) {
     if (!hidden) {
       for (const b of reds.targets) things.push({ at: vector(b.position.x, reds.SETTINGS.kinds[b.kind].high + 4, b.position.z), name: TEXT.short[b.kind] });
       const groups = new Map();
-      for (const d of others()) things.push({ at: vector(d.position.x, d.position.y + 8, d.position.z), name: 'כטב"ם' });
+      for (const d of others()) things.push({ at: vector(d.position.x, d.position.y + 8, d.position.z), name: d.hunter ? 'צייד' : 'כטב"ם' });
       for (const p of reds.people) {
         if (p.state !== 'run' && p.state !== 'jump' || p.leaving) continue;
         const g = groups.get(p.zone) || { at: vector(), n: 0 };

@@ -49,11 +49,21 @@ window.createModels = function createModels(tools) {
       body: [[-7.3, 0.04, 0.04, -0.35], [-7.05, 0.42, 0.4, -0.32], [-6.3, 0.82, 0.8, -0.18], [-5.2, 1.05, 1.12, 0], [-3.8, 1.12, 1.25, 0.05], [1.6, 1.12, 1.25, 0.05], [3.8, 0.82, 0.95, 0.3], [6.2, 0.4, 0.55, 0.65], [7.8, 0.1, 0.2, 0.9]],
       wings: [[[0, -2.0, 2.7, 0.14], [7.6, -1.95, 2.5, 0.12], [9.6, -1.7, 1.8, 0.1], [10, -1.35, 1.0, 0.03]], [[0, 5.75, 1.75, 0.1], [3.1, 6.1, 1.25, 0.09], [3.35, 6.35, 0.8, 0.02]]],
       pods: [[3.5, -3.9, 0.55, 3.6], [-3.5, -3.9, 0.55, 3.6]], glass: [-5.2, 0.7, 0.45]
+    },
+    unicorn: { // see unicorn.js
+      colors: ['#fff6fb', '#ff7cc0'], span: 9.6, long: 8.6,
+      body: [[-4.25, 0.04], [-4.05, 0.17], [-3.5, 0.21], [-3.05, 0.27], [-2.5, 0.27], [-1.8, 0.38], [-1.1, 0.56], [0.2, 0.61], [1.5, 0.66], [2.0, 0.42], [2.15, 0.05]],
+      wings: [[[0.3, -1.05, 1.5, 0.1], [1.7, -1.35, 2.1, 0.1], [3.2, -1.05, 2.3, 0.1], [4.4, -0.35, 1.9, 0.1], [4.8, 0.5, 0.7, 0.02]]], horse: true
     }
+  };
+  SHAPES.gunship = {
+    colors: ['#5b6040', '#b39a68'], span: 11.6, long: 14,
+    body: [[-4.35, 0.05, 0.05, -0.42], [-4.15, 0.3, 0.24, -0.42], [-3.5, 0.43, 0.42, -0.4], [-2.6, 0.5, 0.55, -0.3], [-1.4, 0.56, 0.74, -0.1], [0, 0.62, 0.92, 0.06], [1.4, 0.58, 0.88, 0.14], [2.6, 0.4, 0.62, 0.22], [3.7, 0.26, 0.4, 0.26], [7.9, 0.16, 0.26, 0.36], [8.6, 0.05, 0.1, 0.4]],
+    wings: [[[0, -0.75, 1.35, 0.16], [2.5, -0.55, 1.05, 0.12], [2.62, -0.4, 0.7, 0.03]], [[0, 7.3, 0.85, 0.1], [1.5, 7.5, 0.6, 0.08], [1.58, 7.6, 0.35, 0.02]]], glass: [-2.2, 0.4, 1.4], rotor: [0, 5.8]
   };
   // Seen from above, the nose up. Used in the shop (in color) and for the soft shadow (all white).
   function outline(id, g, scale, white) {
-    const { body, wings, colors, glass, prop, rotor, pods = [] } = SHAPES[id], [main, second] = white ? ['#fff', '#fff'] : colors;
+    const { body, wings, colors, glass, prop, rotor, horse, pods = [] } = SHAPES[id], [main, second] = white ? ['#fff', '#fff'] : colors;
     const fill = (points, style) => { g.fillStyle = style; g.beginPath(); points.forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo'](x * scale, z * scale)); g.closePath(); g.fill(); if (!white) g.stroke(); };
     const both = (list) => [...list.map(([x, z]) => [x, z]), ...[...list].reverse().map(([x, z]) => [-x, z])];
     g.lineJoin = 'round'; g.lineWidth = 1; g.strokeStyle = 'rgba(8, 18, 28, .75)';
@@ -70,6 +80,12 @@ window.createModels = function createModels(tools) {
     const smooth = []; for (let i = 0; i <= 40; i++) { const z = body[0][0] + (body.at(-1)[0] - body[0][0]) * i / 40; smooth.push([curve(body, z)[0], z]); }
     fill(both(smooth), id === 'biplane' ? second : main);
     if (glass && !white) { g.fillStyle = '#16232e'; g.beginPath(); g.ellipse(0, glass[0] * scale, glass[1] * scale, glass[2] * scale, 0, 0, 7); g.fill(); }
+    if (horse && !white) { // the horn, the mane, and a rainbow behind
+      const line = (points, style, wide) => { g.strokeStyle = style; g.lineWidth = wide * scale; g.lineCap = 'round'; g.beginPath(); points.forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo'](x * scale, z * scale)); g.stroke(); };
+      ['#ff2a3e', '#ff8a1a', '#ffe62a', '#35dc58', '#22b8ff', '#485cff', '#b84cf5'].forEach((one, i) => line([[(i - 3) * 0.1, 2.3], [(i - 3) * 0.17, 4.4]], one, 0.18));
+      line([[0, -3.0], [0.12, -2.3], [0, -1.3]], '#f0389a', 0.3); line([[-0.1, -2.7], [-0.16, -1.8]], '#b98cff', 0.2);
+      g.lineWidth = 1; g.strokeStyle = 'rgba(8, 18, 28, .75)'; fill([[-0.13, -3.3], [0.13, -3.3], [0, -4.95]], '#ffc02e');
+    }
     if (prop) { g.fillStyle = white ? '#fff' : 'rgba(255,255,255,.55)'; g.fillRect(-prop[1] * scale, prop[0] * scale - 1, prop[1] * 2 * scale, 2.5); }
     if (rotor) for (let i = 0; i < 4; i++) {
       g.save(); g.translate(0, rotor[0] * scale); g.rotate(0.6 + i * Math.PI / 2);
@@ -401,6 +417,103 @@ window.createModels = function createModels(tools) {
     }
   };
 
+  // The attack helicopter: narrow, two seats one above the other, weapons on short wings, a gun that turns under the nose.
+  BUILD.gunship = (group) => {
+    const { body: table, wings: [stub, tail] } = SHAPES.gunship, OLIVE = '#5b6040', DARK = '#3b4030', SAND = '#a8915f';
+    const olive = standard(OLIVE, 0.75, 0.1), deep = standard(DARK, 0.75, 0.1), black = standard(0x141617, 0.7, 0.2), steel = standard(0x41474b, 0.45, 0.85), metal = standard(0x9aa0a4, 0.32, 0.9), red = standard(0xb3271e, 0.5), pale = standard(0xc9c6b4, 0.5);
+    // Soft patches of paint, the same on every part.
+    const patches = ({ width, long, shape }, count, size) => {
+      for (let i = 0; i < count; i++) {
+        const cx = between(0, width), cy = between(0, long), a = between(0, 6), color = i % 5 < 3 ? SAND : DARK;
+        const blob = Array.from({ length: 18 }, (_, k) => { const t = k * Math.PI / 9, r = size * (0.62 + 0.3 * Math.sin(t * 2 + a) + 0.16 * Math.sin(t * 3 + a * 2)); return [Math.cos(t + a) * r * 0.75, Math.sin(t + a) * r * 1.35]; });
+        for (const move of [-width, 0, width]) shape(blob.map(([x, y]) => [cx + x + move, cy + y]), color);
+      }
+    };
+    body(group, table, { n: 3.6, around: 5, pixels: 130, base: OLIVE, ease: 1 }, (s) => {
+      const { width, top, y, seam, soot, scratch, color } = s; patches({ ...s, long: 13 }, 30, 0.75);
+      for (const z of [-3.4, -2.5, -1.3, 0.1, 1.5, 2.6, 3.7, 5, 6.4, 7.6]) seam([[0, y(z)], [width, y(z)]]);
+      for (const side of [-1, 1]) {
+        const m = top + side * width / 4;
+        for (const [a, b] of [[-3.1, -2.3], [-1.9, -0.8], [0.3, 1.3]]) seam([[m - 0.42, y(a)], [m + 0.42, y(a)], [m + 0.42, y(b)], [m - 0.42, y(b)], [m - 0.42, y(a)]]);
+        color.fillStyle = '#20241a'; color.font = 'bold 0.36px Arial'; color.textAlign = 'center';
+        color.save(); color.translate(m, y(5.2)); color.rotate(-side * Math.PI / 2); color.fillText('TLV 31', 0, 0.13); color.restore();
+      }
+      for (let i = 0; i < 40; i++) soot(top + between(-1.2, 1.2), y(between(1.6, 4)), 0.14, between(0.5, 1.4), 0.22);
+      for (let i = 0; i < 12; i++) scratch(between(0, width), y(between(-3, 3)), Math.PI / 2 + between(-0.3, 0.3), between(0.3, 0.9), 0.01);
+    });
+    // Two cabins with flat windows, one step above the other. points: [z, height], from the front, over the top, to the back.
+    const pane = glass(new THREE.Group(), 0, 0, [1, 1, 1], 0x9db4bd).material, inside = standard(0x15191c, 0.9, 0);
+    const cabin = (points, wide, narrow, posts) => {
+      const shape = new THREE.Shape(points.map(([z, h]) => new THREE.Vector2(z, h))), geometry = new THREE.ExtrudeGeometry(shape, { depth: 2, bevelEnabled: false }).translate(0, 0, -1).rotateY(-Math.PI / 2);
+      const low = Math.min(...points.map((p) => p[1])), high = Math.max(...points.map((p) => p[1])), half = (h) => wide + (narrow - wide) * (h - low) / (high - low), p = geometry.attributes.position;
+      for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) * half(p.getY(i)));
+      geometry.computeVertexNormals(); put(group, geometry, pane);
+      const at = ([z, h], side) => [side * half(h), h, z];
+      for (const side of [-1, 1]) { for (let i = 1; i < points.length; i++) rod(group, at(points[i - 1], side), at(points[i], side), 0.032, olive); for (const [a, b] of posts) rod(group, at(a, side), at(b, side), 0.028, olive); }
+      for (const one of points) rod(group, at(one, -1), at(one, 1), 0.03, olive);
+    };
+    put(group, new THREE.BoxGeometry(0.74, 0.12, 2.9), inside, 0, 0.18, -2.05);
+    pilot(group, 0.52, -2.75, 0x4d5238); pilot(group, 1.02, -1.42, 0x4d5238);
+    cabin([[-3.75, 0.0], [-3.05, 0.72], [-2.3, 0.8], [-2.25, 0.05]], 0.46, 0.36, [[[-2.72, 0.02], [-2.62, 0.76]]]);
+    cabin([[-2.3, 0.4], [-1.95, 1.24], [-1.0, 1.32], [-0.45, 0.8], [-0.5, 0.4]], 0.5, 0.38, [[[-1.45, 0.4], [-1.4, 1.28]]]);
+    // The engines on both sides, the box of the rotor between them.
+    const box = new THREE.BoxGeometry(1, 1, 1);
+    body(group, [[-0.65, 0.05, 0.05, 1.05], [-0.4, 0.42, 0.26, 1.1], [0.5, 0.5, 0.38, 1.12], [1.7, 0.42, 0.34, 1.06], [2.9, 0.12, 0.12, 0.92], [3, 0.02, 0.02, 0.9]], { n: 3, around: 3, pixels: 110, base: DARK, ease: 1 }, (s) => patches({ ...s, long: 3.6 }, 6, 0.4));
+    for (const side of [-1, 1]) {
+      const engine = new THREE.Group(); engine.position.set(side * 0.82, 0.82, 0.75); group.add(engine);
+      body(engine, [[-1.05, 0.27, 0.27, 0], [-0.8, 0.33, 0.33, 0], [0.5, 0.36, 0.36, 0], [1.25, 0.24, 0.24, 0]], { n: 3, around: 2.2, pixels: 120, base: OLIVE, ease: 1 }, (s) => { patches({ ...s, long: 2.3 }, 5, 0.4); for (const v of [0.35, 1.1, 1.8]) s.seam([[0, v], [s.width, v]]); });
+      put(engine, new THREE.CircleGeometry(0.25, 28).rotateY(Math.PI), black, 0, 0, -1.055);
+      put(engine, new THREE.TorusGeometry(0.255, 0.035, 10, 32), steel, 0, 0, -1.05);
+      const pipe = put(engine, new THREE.CylinderGeometry(0.24, 0.2, 0.62, 22, 1, true).rotateX(Math.PI / 2), standard(0x4d453f, 0.45, 1, { side: THREE.DoubleSide }), side * 0.08, 0.04, 1.45); pipe.rotation.y = side * 0.4;
+      put(engine, new THREE.CircleGeometry(0.2, 20), black, 0, 0, 1.24);
+    }
+    // Short wings: two long pods of rockets and two heavy missiles.
+    wing(group, stub, { pixels: 120, base: OLIVE, y: -0.18, ribs: 4 }, (s) => patches({ ...s, width: 5.2, long: 1.6 }, 8, 0.4));
+    for (const side of [-1, 1]) {
+      put(group, box, steel, side * 1.5, -0.42, -0.1).scale.set(0.12, 0.34, 0.9);
+      const pod = new THREE.Group(); pod.position.set(side * 1.5, -0.88, -0.15); group.add(pod);
+      put(pod, new THREE.CylinderGeometry(0.31, 0.31, 1.9, 28).rotateX(Math.PI / 2), deep); put(pod, new THREE.TorusGeometry(0.3, 0.025, 8, 32), steel, 0, 0, -0.95);
+      put(pod, new THREE.CircleGeometry(0.3, 28).rotateY(Math.PI), standard(0x2c3029, 0.8, 0.2), 0, 0, -0.952); put(pod, new THREE.CylinderGeometry(0.31, 0.16, 0.3, 28).rotateX(-Math.PI / 2), steel, 0, 0, 1.1);
+      for (let i = 0; i < 19; i++) { // the tubes, with the red tips of the rockets
+        const ring = i ? (i < 7 ? 1 : 2) : 0, a = ring === 1 ? i * Math.PI / 3 : i * Math.PI / 6, r = ring * 0.115;
+        put(pod, new THREE.CircleGeometry(0.045, 14).rotateY(Math.PI), black, Math.cos(a) * r, Math.sin(a) * r, -0.955); put(pod, new THREE.ConeGeometry(0.03, 0.07, 10).rotateX(-Math.PI / 2), red, Math.cos(a) * r, Math.sin(a) * r, -0.975);
+      }
+      put(group, box, steel, side * 2.35, -0.38, -0.05).scale.set(0.1, 0.3, 0.8);
+      put(group, new THREE.CylinderGeometry(0.15, 0.15, 2.0, 20).rotateX(Math.PI / 2), pale, side * 2.35, -0.68, -0.1);
+      put(group, new THREE.SphereGeometry(0.15, 20, 12), black, side * 2.35, -0.68, -1.1).scale.z = 1.5;
+      put(group, new THREE.CylinderGeometry(0.153, 0.153, 0.1, 20).rotateX(Math.PI / 2), red, side * 2.35, -0.68, -0.8);
+      for (const [z, w] of [[0.7, 0.62], [-0.35, 0.46]]) for (const turn of [0.785, -0.785]) { const fin = put(group, box, deep, side * 2.35, -0.68, z); fin.scale.set(w, 0.02, 0.28); fin.rotation.z = turn; }
+    }
+    // The tail, the wheels, and the round eyes on the nose.
+    wing(group, tail, { pixels: 120, base: DARK, y: 0.3, ribs: 3 }, () => {});
+    wing(group, [[0, 6.9, 1.3, 0.16], [1.45, 7.9, 0.8, 0.12], [1.55, 8.0, 0.5, 0.03]], { pixels: 130, base: OLIVE, vertical: true, y: 0.45, ribs: 3 }, (s) => patches({ ...s, width: 1.6, long: 1.9 }, 4, 0.4));
+    const wheels = fixedWheels(group, { x: 1.25, z: -1.1, rest: 2.05, r: 0.36, wide: 0.24, color: 0x4a4f36, strut: [[0.45, -0.55, -0.7], [0.45, -0.5, -1.5]], tail: { z: 5.4, y: -1.79, r: 0.26 } });
+    rod(group, [0, -1.48, 5.3], [0, 0.05, 4.6], 0.075, olive); rod(group, [0, -1.48, 5.3], [0, 0.05, 5.5], 0.05, steel);
+    put(group, new THREE.CylinderGeometry(0.2, 0.24, 0.34, 24), steel, 0, 0.02, -3.95); put(group, new THREE.SphereGeometry(0.2, 24, 16), black, 0, 0.18, -3.95);
+    for (const side of [-1, 1]) put(group, new THREE.SphereGeometry(0.07, 16, 12), standard(0x7b2f1c, 0.05, 0.9), side * 0.08, 0.2, -4.1);
+    // The gun: the ring turns to the sides, the cradle up and down. Turned by gunship.js.
+    const ring = new THREE.Group(), cradle = new THREE.Group(); ring.position.set(0, -1.12, -3.45); group.add(ring); ring.add(cradle);
+    put(group, new THREE.CylinderGeometry(0.27, 0.22, 0.34, 26), deep, 0, -0.82, -3.45);
+    put(ring, new THREE.CylinderGeometry(0.2, 0.2, 0.1, 24), steel, 0, 0.12, 0); for (const side of [-1, 1]) put(ring, box, steel, side * 0.17, 0, 0).scale.set(0.05, 0.3, 0.26);
+    put(cradle, box, black, 0, 0, 0.1).scale.set(0.24, 0.24, 0.75); put(cradle, new THREE.CylinderGeometry(0.055, 0.07, 1.35, 16).rotateX(Math.PI / 2), steel, 0, 0, -0.95); put(cradle, new THREE.CylinderGeometry(0.085, 0.085, 0.22, 16).rotateX(Math.PI / 2), black, 0, 0, -1.65);
+    for (const z of [-0.45, -0.65]) put(cradle, new THREE.CylinderGeometry(0.09, 0.09, 0.05, 16).rotateX(Math.PI / 2), metal, 0, 0, z);
+    // Rotors.
+    put(group, new THREE.CylinderGeometry(0.12, 0.16, 0.75, 16), metal, 0, 1.72, 0);
+    const spins = [];
+    const rotor = (x, h, l, flat, radius, wide, count, strong) => {
+      const holder = new THREE.Group(), turn = new THREE.Group(); holder.position.set(x, h, l); if (flat) holder.rotation.x = -Math.PI / 2; else holder.rotation.y = Math.PI / 2; group.add(holder); holder.add(turn);
+      put(turn, new THREE.CylinderGeometry(radius * 0.05, radius * 0.06, radius * 0.05, 20).rotateX(Math.PI / 2), steel);
+      for (let i = 0; i < count; i++) {
+        const arm = new THREE.Group(); arm.rotation.z = i * Math.PI * 2 / count; turn.add(arm);
+        put(arm, box, metal, 0, radius * 0.09, 0).scale.set(wide * 0.45, radius * 0.16, wide * 0.18);
+        const blade = put(arm, box, black, 0, radius * 0.56, 0); blade.scale.set(wide, radius * 0.88, wide * 0.09); blade.rotation.y = 0.1;
+      }
+      const disc = softDisc(holder, 0.02, radius, count, strong);
+      spins.push((dt, speed) => { turn.rotation.z += speed * dt; disc(dt, speed); });
+    };
+    rotor(0, 2.12, 0, true, 5.8, 0.4, 4, 0.75); rotor(-0.28, 1.6, 7.95, false, 1.15, 0.17, 4, 0.9);
+    return { gear: wheels, turret(yaw, pitch) { ring.rotation.y = yaw; cradle.rotation.x = pitch; }, spin(dt, speed) { for (const one of spins) one(dt, speed * 0.6); } };
+  };
   BUILD.heli = (group) => {
     const { body: table, wings: [stub, tail] } = SHAPES.heli, NAVY = '#27405c', DARK = '#1a2b3e', ORANGE = '#ff8a1f';
     const navy = standard(NAVY, 0.35, 0.2), black = standard(0x121416, 0.75, 0.1), metal = standard(0xa5abb0, 0.3, 0.9), steel = standard(0x4b5258, 0.4, 0.9), white = standard(0xe4e7e8, 0.35), orange = standard(ORANGE, 0.4);
@@ -527,5 +640,6 @@ window.createModels = function createModels(tools) {
     return { gear, spin(dt, speed) { spins[0](dt, speed); spins[1](dt, speed); } };
   };
 
+  BUILD.unicorn = (group) => createUnicorn(tools).build(group);
   return { SHAPES, outline, build(id, createGear, size) { const group = new THREE.Group(); return { group, ...BUILD[id](group, createGear, size) }; } };
 };

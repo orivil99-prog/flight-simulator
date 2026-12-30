@@ -6,7 +6,7 @@ window.createLanding = function createLanding(parts) {
   const { damp, clamp, degToRad } = THREE.MathUtils;
   const TEXT = {
     gear: { up: 'סגורים', moving: 'בתנועה', down: 'פתוחים', fixed: 'קבועים', skids: 'מגלשיים' },
-    tooFast: (most) => `מהר מדי לפתיחת הגלגלים. צריך להאט מתחת ל־${most} קמ"ש`, fixedGear: 'במטוס הזה הגלגלים תמיד פתוחים', skids: 'למסוק אין גלגלים, הוא נוחת על מגלשיים', fullHeli: 'הכול מלא. להמראה מחזיקים {W}', emptyHeli: 'הדלק נגמר. המסוק יורד לאט, צריך לנחות בשדה התעופה', onGround: 'על הקרקע הגלגלים נשארים פתוחים',
+    tooFast: (most) => `מהר מדי לפתיחת הגלגלים. צריך להאט מתחת ל־${most} קמ"ש`, fixedGear: 'במטוס הזה הגלגלים תמיד פתוחים', wheeled: 'הגלגלים של המסוק הזה קבועים', skids: 'למסוק אין גלגלים, הוא נוחת על מגלשיים', fullHeli: 'הכול מלא. להמראה מחזיקים {W}', emptyHeli: 'הדלק נגמר. המסוק יורד לאט, צריך לנחות בשדה התעופה', onGround: 'על הקרקע הגלגלים נשארים פתוחים',
     noFire: 'אי אפשר לירות על הקרקע', gearUp: 'הגלגלים סגורים. G פותח אותם',
     low: 'הדלק נמוך. צריך לנחות בשדה התעופה ולתדלק', critical: 'הדלק כמעט נגמר!', empty: 'הדלק נגמר. אפשר לגלוש עד שדה התעופה',
     stuck: 'הדלק נגמר מחוץ למסלול. R מתחיל טיסה חדשה', full: 'הכול מלא. להמראה מחזיקים {W}, ואז {down}',
@@ -55,7 +55,7 @@ window.createLanding = function createLanding(parts) {
   const gearState = () => (out === wanted ? (out ? 'down' : 'up') : 'moving');
 
   function toggleGear() {
-    if (SETTINGS.gear.fixed) say(fly.heli ? TEXT.skids : TEXT.fixedGear);
+    if (SETTINGS.gear.fixed) say(fly.heli ? (fly.heli.wheels ? TEXT.wheeled : TEXT.skids) : TEXT.fixedGear);
     else if (grounded) say(TEXT.onGround);
     else if (!wanted && kmh(flight.speed) > SETTINGS.gear.fastest) say(TEXT.tooFast(SETTINGS.gear.fastest));
     else wanted = 1 - wanted;

@@ -107,12 +107,13 @@ window.createGuard = function createGuard(parts) {
     const m = missiles.flying.at(-1), short = (list) => list.map((n) => Math.round(n * 1000) / 1000);
     net.send('gm', { r: round, to: target && target.kind ? target.id : 0, a: short(m.position.toArray()), v: short(m.way.toArray()), s: Math.round(m.speed) });
   }
+  const magic = (mate) => !!(mate.look && PLANES[mate.look.type].magic);
   net.on('gm', (d, id) => {
     const mate = mates.get(id), good = (list) => Array.isArray(list) && list.length === 3 && list.every((n) => Number.isFinite(n) && Math.abs(n) < 1e6);
     if (!on || d.r !== round || !mate || !good(d.a) || !good(d.v)) return;
     const way = new THREE.Vector3().fromArray(d.v); if (way.length() < 0.5) return;
-    missiles.show(new THREE.Vector3().fromArray(d.a), way.normalize(), clamp(+d.s || 200, 0, 900), reds.targets.find((b) => b.id === d.to) || raid.get(d.to), id);
-    sound.play('missile', { place: mate.position });
+    missiles.show(new THREE.Vector3().fromArray(d.a), way.normalize(), clamp(+d.s || 200, 0, 900), reds.targets.find((b) => b.id === d.to) || raid.get(d.to), id, magic(mate));
+    sound.play(magic(mate) ? 'star' : 'missile', { place: mate.position });
   });
 
   // ---------- Every frame ----------

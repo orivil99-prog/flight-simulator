@@ -102,6 +102,42 @@
   #shop nav button[aria-pressed=true] { background: #fff; color: #14202c; }
   #shop-hint.stop { color: #ffb02e; font-weight: bold; }
   .unarmed #missiles, body:not(.wet) #tank { display: none; }
+  #life { position: fixed; bottom: 94px; left: 0; right: 0; margin: auto; width: 260px; padding: 6px 14px 11px; border-radius: 6px; background: rgba(10, 25, 40, .62); color: #fff; font: 14px/1.4 Arial, sans-serif; pointer-events: none; }
+  #life section { display: flex; justify-content: space-between; align-items: center; }
+  #life b { color: #ff5a3c; font-size: 17px; line-height: 1; letter-spacing: 1px; }
+  #life s { text-decoration: none; color: rgba(255, 255, 255, .22); }
+  #life div { height: 9px; margin-top: 4px; border-radius: 5px; background: rgba(255, 255, 255, .22); overflow: hidden; }
+  #life i { display: block; height: 100%; background: #5fd97a; transform-origin: right; }
+  #life[data-state=low] i { background: #ff5a42; }
+  #life.more { animation: more 1.2s; }
+  @keyframes more { 30% { background: rgba(190, 40, 24, .9); } }
+  #alarm { position: fixed; top: 26%; left: 0; right: 0; margin: auto; width: fit-content; padding: 5px 14px; border-radius: 6px; background: rgba(176, 24, 20, .92); color: #fff; font: bold 19px/1.4 Arial, sans-serif; pointer-events: none; }
+  #sting { position: fixed; inset: 0; opacity: 0; pointer-events: none; box-shadow: inset 0 0 120px 30px #d01810; }
+  .shooter { position: fixed; left: -16px; top: -13px; width: 32px; height: 26px; background: #ff3a22; clip-path: polygon(50% 0, 100% 100%, 50% 72%, 0 100%); pointer-events: none; }
+  #life[hidden], #alarm[hidden], .shooter[hidden] { display: none; }
+  #pause #pause-danger[data-mode=normal] { background: #c9532f; }
+  #pause #pause-danger[data-mode=hard] { background: #d3281e; }
+  .inside #life { bottom: 24px; }
+  @media (max-width: 1120px) { #life { right: calc(50% + 4px); left: auto; width: 150px; bottom: 158px; } }
+  @media (max-width: 1120px) { #note { bottom: 236px; } }
+  #pods {
+    position: fixed; bottom: 90px; left: calc(50% + 154px); width: 172px; box-sizing: border-box; padding: 7px 12px 9px; border-radius: 6px;
+    background: rgba(10, 25, 40, .62); color: #fff; font: 14px/1.5 Arial, sans-serif; pointer-events: none;
+  }
+  #pods[hidden], #sight[hidden] { display: none; }
+  #pods section { display: flex; justify-content: space-between; }
+  #pods section b { font-variant-numeric: tabular-nums; }
+  #pods span b { display: inline-block; min-width: 18px; margin-inline-start: 4px; border-radius: 4px; background: rgba(255, 255, 255, .2); text-align: center; font-size: 12px; }
+  #pods div { height: 7px; margin: 2px 0 4px; border-radius: 4px; background: rgba(255, 255, 255, .22); overflow: hidden; }
+  #pods div:last-child { margin-bottom: 0; }
+  #pods i { display: block; height: 100%; background: #ffd21a; transform-origin: right; }
+  #pods div:last-child i { background: #ff9a2e; }
+  #pods[data-state=none] { background: rgba(150, 28, 22, .8); }
+  @media (max-width: 1120px) { #pods { left: calc(50% + 4px); bottom: 158px; } }
+  #sight { position: fixed; left: -15px; top: -15px; width: 30px; height: 30px; pointer-events: none; }
+  #sight::before { content: ''; position: absolute; inset: 3px; box-sizing: border-box; border: 2px solid rgba(255, 210, 26, .8); transform: rotate(45deg) scale(1.25); transition: transform .15s; }
+  #sight.exact::before { border-color: #ff5a3c; transform: rotate(45deg) scale(.95); }
+  body:not(.gunship) .gunship-only { display: none; }
   #fires { position: fixed; top: 78px; right: 16px; padding: 6px 12px; border-radius: 6px; background: rgba(168, 62, 8, .85); color: #fff; font: bold 16px/1.4 Arial, sans-serif; pointer-events: none; }
   #fires[hidden], #drop[hidden] { display: none; }
   #reds { position: fixed; top: 116px; right: 16px; padding: 6px 12px; border-radius: 6px; background: rgba(150, 22, 20, .85); color: #fff; font: 15px/1.4 Arial, sans-serif; pointer-events: none; }
@@ -229,6 +265,8 @@
     <b>T</b><span>כוונת</span>
     <b>F</b><span data-tank="שפיכת מים (להחזיק)">ירי טיל</span>
     <b>Q (להחזיק)</b><span data-tank="אין מקלע">מקלע</span>
+    <b class="gunship-only">C</b><span class="gunship-only">מטח של 8 רקטות</span>
+    <b class="gunship-only">X (לחיצה קצרה)</b><span class="gunship-only">נורים נגד טילים</span>
     <b>G</b><span>גלגלים</span>
     <b>E</b><span>חנות ומטוסים</span>
     <b>R</b><span>טיסה חדשה</span>
@@ -336,6 +374,10 @@
   <script src="redsview.js"></script>
   <script src="models.js"></script>
   <script src="heli.js"></script>
+  <script src="threat.js"></script>
+  <script src="gunship.js"></script>
+  <script src="unicorn.js"></script>
+  <script src="rainbow.js"></script>
   <script src="hangar.js"></script>
   <script src="shop.js"></script>
   <script src="pause.js"></script>

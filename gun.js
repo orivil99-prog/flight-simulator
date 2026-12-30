@@ -18,6 +18,7 @@ window.createGun = function createGun(plane, parts) {
     low: 100,              // a warning when this many are left
     from: [1.5, -0.12, -1.5] // the right gun; the left one is opposite (another place in every plane, see hangar.js)
   };
+  const RATE = SETTINGS.rate;                                      // of every plane without a gun of its own
   const MOST = 48, DRAWN = 120;                                    // mine, and all that are drawn
   const vector = () => new THREE.Vector3();
 
@@ -25,12 +26,12 @@ window.createGun = function createGun(plane, parts) {
   const { cards, show, time } = missiles.drawing;
   const light = cards(DRAWN, {
     shape: 'float wide = max(0.16, vFar * 0.0042);',
-    color: 'float cover = smoothstep(1.0, 0.45, r); vec3 color = mix(vec3(2.4, 0.42, 0.02), vec3(6.0, 3.0, 0.4), smoothstep(0.8, 0.15, r));'
+    color: 'float cover = smoothstep(1.0, 0.45, r); vec3 color = mix(vec3(2.4, 0.42, 0.02), vec3(6.0, 3.0, 0.4), smoothstep(0.8, 0.15, r)); if (vSeed > 0.5) color = mix(fract(vSeed * 3.0) < 0.5 ? vec3(4.6, 0.3, 2.3) : vec3(4.6, 2.3, 0.2), vec3(7.0, 5.5, 6.0), smoothstep(0.7, 0.1, r));'
   }, THREE.OneMinusSrcAlphaFactor);                               // not only light: they must also be seen against bright haze
   show(light.mesh, 1005);
   const flash = cards(2, {
-    shape: 'float wide = 0.45 + 0.4 * vSeed;',
-    color: 'float cover = pow(1.0 - r, 1.8); vec3 color = mix(vec3(6.0, 2.4, 0.5), vec3(12.0, 9.0, 5.0), smoothstep(0.6, 0.0, r));'
+    shape: 'float wide = 0.45 + 0.4 * fract(vSeed);',
+    color: 'float cover = pow(1.0 - r, 1.8); vec3 color = mix(vec3(6.0, 2.4, 0.5), vec3(12.0, 9.0, 5.0), smoothstep(0.6, 0.0, r)); if (vSeed > 1.0) color *= vec3(1.0, 0.45, 1.5);'
   }, THREE.OneFactor);
   show(flash.mesh, 1005);
 
@@ -48,16 +49,16 @@ window.createGun = function createGun(plane, parts) {
   }
   // Where to shoot: straight ahead, or at the meeting point with a drone that is very near the line.
   function direction(speed) {
-    let best = SETTINGS.help;
+    let best = 1;                                                  // of the help that this target gets; hunters get more (see threat.js)
     spot.copy(forward).multiplyScalar(SETTINGS.meet).add(plane.position);
-    for (const { position, velocity, bend } of [...drones.list, ...reds.aims, ...foes.list]) {
+    for (const { position, velocity, bend, help = SETTINGS.help } of [...drones.list, ...reds.aims, ...foes.list]) {
       if (position.distanceTo(plane.position) > SETTINGS.range * 0.95) continue;
       let wait = 0;
       for (let i = 0; i < 3; i++) { aim.copy(position).addScaledVector(velocity, wait); if (bend) aim.addScaledVector(bend, wait * wait / 2); wait = aim.distanceTo(place) / speed; }
       const off = THREE.MathUtils.radToDeg(step.subVectors(aim, plane.position).angleTo(forward));
       // The eye aims at the drone itself, so that counts as well.
       const seen = THREE.MathUtils.radToDeg(step.subVectors(position, plane.position).angleTo(forward));
-      if (Math.min(off, seen) < best) { best = Math.min(off, seen); spot.copy(aim); }
+      if (Math.min(off, seen) / help < best) { best = Math.min(off, seen) / help; spot.copy(aim); }
     }
     aim.subVectors(spot, place).normalize();
     const s = THREE.MathUtils.degToRad(SETTINGS.spread);
@@ -65,7 +66,7 @@ window.createGun = function createGun(plane, parts) {
   }
 
   // A bullet of a friend: only a picture. His own browser decides what it hits.
-  function showBullet(position, way, speed) { if (flying.length < DRAWN) flying.push({ position: position.clone(), way: way.clone(), speed, far: 0, show: true }); }
+  function showBullet(position, way, speed, magic = false) { if (flying.length < DRAWN) flying.push({ position: position.clone(), way: way.clone(), speed, far: 0, show: true, magic, hue: flying.length % 2 }); }
 
   // held = the key is down and the plane flies. Returns the drones that fell in this frame.
   function update(dt, held, planeSpeed) {
@@ -75,9 +76,10 @@ window.createGun = function createGun(plane, parts) {
     wait = Math.max(wait - dt, held ? -dt : 0);
     while (held && ammo > 0 && wait <= 0 && free-- > 0) {
       side = 1 - side; ammo--; shots++; lit = 0.035;
-      place.set((side * 2 - 1) * SETTINGS.from[0], SETTINGS.from[1], SETTINGS.from[2]).applyQuaternion(plane.quaternion).add(plane.position);
-      const speed = SETTINGS.speed + planeSpeed;
-      flying.push({ position: place.clone(), way: direction(speed).clone(), speed, far: 0 });
+      const speed = SETTINGS.speed + planeSpeed, { turret } = SETTINGS;                  // turret: the gun turns by itself (see gunship.js)
+      if (turret) turret.way(turret.mouth(place), aim);
+      else { place.set((side * 2 - 1) * SETTINGS.from[0], SETTINGS.from[1], SETTINGS.from[2]).applyQuaternion(plane.quaternion).add(plane.position); direction(speed); }
+      flying.push({ position: place.clone(), way: aim.clone(), speed, far: 0, power: SETTINGS.power || 1, magic: SETTINGS.magic, hue: shots % 2 });
       wait += 1 / SETTINGS.rate;
     }
     struck -= dt; lit -= dt;
@@ -87,14 +89,14 @@ window.createGun = function createGun(plane, parts) {
       now.copy(b.position).addScaledVector(b.way, long);
       const drone = b.show ? null : drones.near(b.position, now, SETTINGS.touch), foe = b.show || drone ? null : foes.near(b.position, now, SETTINGS.touch);
       if (foe && !wall(b.position, foe.position)) {
-        b.gone = true; struck = 0.12; foes.struck(foe, false);
+        b.gone = true; struck = 0.12; for (let i = 0; i < b.power; i++) foes.struck(foe, false);
         explosion.chip(foe.position, push.copy(foe.velocity), true);
       } else if (drone) {
         b.gone = true; struck = 0.12;
-        drone.hurt = (drone.hurt || 0) + 1;
-        if (drone.hurt >= SETTINGS.health) {
+        drone.hurt = (drone.hurt || 0) + b.power;
+        if (drone.hurt >= (drone.bullets || SETTINGS.health)) {
           drones.remove(drone); down.push(drone);
-          explosion.burst(drone.position, push.copy(drone.velocity).addScaledVector(b.way, 12), true);
+          explosion.burst(drone.position, push.copy(drone.velocity).addScaledVector(b.way, 12), true); if (b.magic) missiles.drawing.confetti?.(drone.position, drone.velocity);
         } else explosion.chip(drone.position, push.copy(drone.velocity), true);
       } else {
         const pieces = Math.ceil(long / 7);
@@ -103,10 +105,10 @@ window.createGun = function createGun(plane, parts) {
           spot.add(step);
           if (spot.y < 0.2 || hits(spot, 0)) b.gone = true;
         }
-        const red = b.show ? null : reds.bullet(b.position, spot);                       // a boat or a person on the way (see reds.js)
+        const red = b.show ? null : reds.bullet(b.position, spot, b.power);                       // a boat or a person on the way (see reds.js)
         if (red) { b.gone = true; struck = 0.12; explosion.chip(red.place, push.set(0, 3, 0), !!red.boat); }
         else if (b.gone) {
-          if (!b.show && spot.y < 0.2 && reds.ground(spot)) struck = 0.12;
+          if (!b.show && spot.y < 0.2 && reds.ground(spot, b.power > 1 ? 5.5 : undefined)) struck = 0.12;
           spot.sub(step); spot.y = Math.max(spot.y, 0.4); explosion.chip(spot, push.set(0, 5, 0), false);
         }
       }
@@ -125,12 +127,13 @@ window.createGun = function createGun(plane, parts) {
         b.position.toArray(light.data.center.array, i * 3);
         spot.copy(b.way).multiplyScalar(16).toArray(light.data.along.array, i * 3);
       }
-      light.data.info.array.set([b ? time.value : -1e6, 0], i * 2);
+      light.data.info.array.set([b ? time.value : -1e6, b && b.magic ? 1 + b.hue * 0.25 : 0], i * 2);
     }
     for (let i = 0; i < 2; i++) {
-      place.set((i * 2 - 1) * SETTINGS.from[0], SETTINGS.from[1], SETTINGS.from[2]).applyQuaternion(plane.quaternion).add(plane.position).toArray(flash.data.center.array, i * 3);
+      if (SETTINGS.turret) SETTINGS.turret.mouth(place); else place.set((i * 2 - 1) * SETTINGS.from[0], SETTINGS.from[1], SETTINGS.from[2]).applyQuaternion(plane.quaternion).add(plane.position);
+      place.toArray(flash.data.center.array, i * 3);
       spot.copy(forward).multiplyScalar(0.8).toArray(flash.data.along.array, i * 3);
-      flash.data.info.array.set([lit > 0 && i === side ? time.value : -1e6, Math.random()], i * 2);
+      flash.data.info.array.set([lit > 0 && i === side ? time.value : -1e6, Math.random() + (SETTINGS.magic ? 1.001 : 0)], i * 2);
     }
     light.touch(); flash.touch();
     cross.classList.toggle('hit', struck > 0);
@@ -145,5 +148,5 @@ window.createGun = function createGun(plane, parts) {
     return true;
   }
 
-  return { SETTINGS, reset, show: showBullet, update, rearm, get ammo() { return ammo; }, set ammo(n) { ammo = n; }, get shots() { return shots; }, get flying() { return flying; } };
+  return { SETTINGS, RATE, reset, show: showBullet, update, rearm, get ammo() { return ammo; }, set ammo(n) { ammo = n; }, get shots() { return shots; }, get flying() { return flying; } };
 };

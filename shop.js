@@ -9,7 +9,7 @@ window.createShop = function createShop(parts) {
   const carried = (n) => Math.round(n * hangar.spec.stock);          // every plane carries a different number
   const UPGRADES = [
     { id: 'ammo', name: 'יותר טילים ברצף', levels: [1, 2, 3, 4, 6], prices: [300, 600, 1000, 1600],
-      say: (n) => (n > 1 ? `${n} טילים` : 'טיל אחד'), set: (n) => { missiles.SETTINGS.ammo = n; } },
+      say: (n) => (n > 1 ? `${n} טילים` : 'טיל אחד'), set: (n) => { missiles.SETTINGS.ammo = Math.max(n, hangar.spec.ready || 0); } },
     { id: 'reload', name: 'טעינה מהירה', levels: [6, 4.5, 3.5, 2.5, 1.8], prices: [250, 500, 900, 1400],
       say: (s) => `${s} שניות לטיל`, set: (s) => { missiles.SETTINGS.reload = s * hangar.spec.reload; } },
     { id: 'turbo', name: 'טורבו ארוך', levels: [4, 5.5, 7, 9, 12], prices: [200, 400, 800, 1300],
@@ -83,7 +83,7 @@ window.createShop = function createShop(parts) {
   function drawPlanes() {
     const here = landing.parked;
     hint.textContent = page === 'upgrades' ? 'קונים עם העכבר או עם המקשים 1 עד 5. Tab עובר למטוסים'
-      : here ? `בוחרים עם העכבר או עם המקשים 1 עד ${hangar.IDS.length}. Tab חוזר לשיפורים` : 'קונים ומחליפים מטוס רק בעמידה בשדה התעופה';
+      : here ? `בוחרים עם העכבר או עם המקשים 1 עד 9 ו־0. Tab חוזר לשיפורים` : 'קונים ומחליפים מטוס רק בעמידה בשדה התעופה';
     hint.classList.toggle('stop', page === 'planes' && !here);
     hangar.IDS.forEach((id, i) => {
       const { card, button } = hangarCards[i], { price } = PLANES[id], mine = hangar.owned(id), now = hangar.id === id, missing = price - money.amount;
@@ -139,11 +139,11 @@ window.createShop = function createShop(parts) {
 
   // Every key goes here first while the shop is open.
   function key(event) {
-    const number = /^(?:Digit|Numpad)([1-9])$/.exec(event.code);
+    const number = /^(?:Digit|Numpad)([0-9])$/.exec(event.code);
     if (event.repeat) return;
     if (event.code === 'KeyE' || event.code === 'Escape') toggle(false);
     else if (event.code === 'Tab') { event.preventDefault(); turnTo(page === 'planes' ? 'upgrades' : 'planes'); }
-    else if (number) (page === 'planes' ? take : buy)(number[1] - 1);
+    else if (number) (page === 'planes' ? take : buy)((+number[1] + 9) % 10);
   }
 
   return { UPGRADES, apply, take, turnTo, get page() { return page; }, toggle, key, buy, owned, get open() { return open; } };

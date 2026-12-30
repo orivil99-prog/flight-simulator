@@ -7,9 +7,9 @@ window.createSound = function createSound(camera) {
     volume: 0.7,                                             // at the first visit, 0 to 1
     loud: {                                                  // how loud each sound is
       shot: 0.42, missile: 0.75, drone: 1, ground: 1, crash: 1.15, splash: 0.9, ping: 0.4, thud: 0.3, tires: 0.5, clunk: 0.45, ignite: 0.5,
-      tick: 0.1, lock: 0.16, prize: 0.2, warn: 0.2, click: 0.3, horn: 0.3
+      hit: 0.6, whizz: 0.42, flak: 0.8, cannon: 0.62, rocket: 0.42, flare: 0.5, tick: 0.1, zap: 0.26, star: 0.5, neigh: 0.42, hoof: 0.4, lock: 0.16, prize: 0.2, warn: 0.2, click: 0.3, horn: 0.3
     },
-    boats: 0.3, engine: 0.34, whine: 0.07, wind: 0.3, turbo: 0.55, wheels: 0.5, motor: 0.05, rotor: 0.6,
+    boats: 0.3, engine: 0.34, whine: 0.07, wind: 0.3, turbo: 0.55, wheels: 0.5, motor: 0.05, rotor: 0.6, magic: 0.16,
     full: { shot: 2.5, missile: 2.5, drone: 4, ground: 2.2, crash: 5, splash: 1.8, ignite: 1.5 }, // higher = the quiet part of the sound is stronger
     spool: 0.9,                                              // how quickly the engine follows the throttle
     far: { half: 480, dull: 420, late: 1500, latest: 1 },    // metres until half as loud, metres until duller, m/s, seconds
@@ -35,6 +35,9 @@ window.createSound = function createSound(camera) {
     // A short, dry crack with a little body.
     shot: [0.2, () => { const a = low(), b = tone(); return (t) => hiss() * exp(-t * 70) + a(hiss(), 900) * 2.2 * exp(-t * 26) + b(70 + 130 * exp(-t * 40)) * 0.8 * exp(-t * 28); }],
     // A bang, then a long rush of air that gets lower as the missile flies away.
+    cannon: [0.42, () => { const a = low(), b = low(), c = tone(); return (t) => hiss() * exp(-t * 55) + a(hiss(), 520) * 3.4 * exp(-t * 15) + b(hiss(), 160) * 5 * exp(-t * 9) + c(44 + 90 * exp(-t * 30)) * 1.1 * exp(-t * 14); }],
+    rocket: [0.9, () => { const a = low(), b = low(); return (t) => (a(hiss(), 700 + 2600 * exp(-t * 5)) * 1.5 + b(hiss(), 220) * 1.6) * min(1, t * 90) * exp(-t * 5.5); }],
+    flare: [1.1, () => { const a = low(), b = low(); return (t) => { let s = b(hiss(), 1500) * 0.7 * min(1, t * 20) * exp(-t * 3.2); for (let i = 0; i < 6; i++) { const u = t - i * 0.09; if (u > 0) s += a(hiss(), 300) * 0.8 * exp(-u * 28); } return s; }; }],
     missile: [2, () => { const a = low(), b = low(), c = low(); return (t) => {
       const f = 500 + 5200 * exp(-t * 2.2), rush = a(hiss(), f) - b(hiss(), f * 0.18);
       return rush * min(1, t * 22) * exp(-t * 1.9) * 2 + c(hiss(), 160) * 5 * exp(-t * 7); }; }],
@@ -51,11 +54,22 @@ window.createSound = function createSound(camera) {
       return a(hiss(), 200 + 2600 * exp(-t * 7)) * 2.4 * blow + a2(hiss(), 90) * 7 * exp(-t * 0.8) + b(28 + 45 * exp(-t * 5)) * 1.2 * exp(-t * 2.2)
         + (m(410 - 60 * t) * m2(173) * 0.25 + n(70, 90) * 0.5) * min(1, t * 8) * exp(-t * 2.4) + c(28, 420) * 0.45 * min(1, t) * exp(-t * 0.45); }; }],
     splash: [2.6, () => { const a = low(), b = low(), c = crackle(); return (t) => (a(hiss(), 3800) - b(hiss(), 500)) * 1.4 * min(1, t * 14) * exp(-t * 2.1) + c(120, 700) * 0.3 * min(1, t * 2) * exp(-t * 1.8); }],
+    hit: [0.32, () => { const a = low(), b = tone(); return (t) => a(hiss(), 420) * 4.5 * exp(-t * 20) + b(170 + 260 * exp(-t * 40)) * 0.9 * exp(-t * 22) + hiss() * 0.5 * exp(-t * 90); }],
+    whizz: [0.3, () => { const a = low(), b = low(); return (t) => { const s = hiss(); return (a(s, 4200 - 9500 * t) - b(s, 1300 - 2600 * t)) * 2.2 * min(1, t * 35) * exp(-((t - 0.09) ** 2) * 190); }; }],
+    flak: [1.1, () => { const a = low(), b = low(); return (t) => a(hiss(), 900) * 2.2 * exp(-t * 18) + b(hiss(), 170) * 6 * exp(-t * 5); }],
     ping: [0.16, () => { const a = tone(), b = tone(); return (t) => (a(2350) + b(3720) * 0.6) * 0.5 * exp(-t * 38) + hiss() * 0.7 * exp(-t * 130); }],
     thud: [0.14, () => { const a = low(); return (t) => a(hiss(), 700) * 3 * exp(-t * 45); }],
     tires: [0.75, () => { const a = tone(), b = tone(), c = low(); return (t) => (a(1050 - 260 * t + 60 * c(hiss(), 60) * 8) + b(1610 - 380 * t)) * 0.4 * (0.75 + 0.5 * random()) * min(1, t * 60) * exp(-t * 5) + hiss() * 0.25 * exp(-t * 7); }],
     clunk: [0.3, () => { const a = low(), b = tone(); return (t) => a(hiss(), 600) * 2.5 * exp(-t * 30) + b(95) * exp(-t * 22); }],
     ignite: [0.9, () => { const a = low(), b = tone(); return (t) => a(hiss(), 350 + 900 * t) * 3 * min(1, t * 30) * exp(-t * 4.5) + b(48) * 0.7 * exp(-t * 6); }],
+    // The unicorn: a small sparkle, a star that flies away, a horse, and its hoofs.
+    zap: [0.22, () => { const a = tone(), b = tone(); return (t) => (a(2600 - 5200 * t) + b(3900 - 7000 * t) * 0.5) * min(1, t * 500) * exp(-t * 24) + hiss() * 0.12 * exp(-t * 60); }],
+    star: [1.7, () => { const a = low(), b = low(), bells = [1047, 1319, 1568, 2093, 2637, 3136].map((f, i) => [f, i * 0.07, tone()]); return (t) =>
+      (a(hiss(), 5200) - b(hiss(), 1400)) * 0.7 * min(1, t * 25) * exp(-t * 3) + bells.reduce((sum, [f, at, bell]) => sum + (t > at ? bell(f) * exp(-(t - at) * 5) : 0), 0) * 0.32; }],
+    neigh: [1.25, () => { const a = tone(), a2 = tone(), c = low(), d = low(); return (t) => {
+      const f = (620 + 620 * sin(min(1, t / 0.5) * PI * 0.6)) * (1 - 0.42 * t) * (1 + 0.1 * sin(2 * PI * 12.5 * t) * min(1, t * 5));
+      return (d(Math.tanh((a(f) + 0.5 * a2(f * 2.01)) * 2.5), 3200) * (0.72 + 0.28 * sin(2 * PI * 12.5 * t + 1)) + c(hiss(), 2600) * 0.5) * min(1, t * 16) * min(1, (1.25 - t) * 2.6); }; }],
+    hoof: [0.13, () => { const a = low(), b = tone(); return (t) => a(hiss(), 1500) * 1.6 * exp(-t * 95) + b(330 - 900 * t) * 0.9 * exp(-t * 48); }],
     tick: [0.05, () => { const a = tone(); return (t) => a(1250) * min(1, t * 400) * exp(-t * 70); }],
     lock: [0.24, () => { const a = tone(); return (t) => a(1850) * ((t < 0.08 || t > 0.13) ? min(1, (t < 0.1 ? t : t - 0.13) * 400) : 0) * (t > 0.21 ? 0 : 1); }],
     prize: [0.7, () => { const a = tone(), b = tone(); return (t) => a(1175) * exp(-t * 9) + (t > 0.09 ? b(1760) * exp(-(t - 0.09) * 7) : 0); }],
@@ -114,9 +128,17 @@ window.createSound = function createSound(camera) {
       source.buffer = beats; source.loop = true; source.playbackRate.value = 0.3; source.connect(g); source.start();
       return { g: g.gain, f: source.playbackRate };
     };
+    // The unicorn has no engine: a soft chord with small bells, four seconds again and again.
+    const dream = () => {
+      const N = 4 * 22050, wave = context.createBuffer(1, N, 22050), data = wave.getChannelData(0), g = gain(0, world), source = context.createBufferSource();
+      [261.5, 329.5, 392, 493.75, 587.25].forEach((f, k) => { for (let i = 0; i < N; i++) data[i] += sin(2 * PI * f * i / 22050) * 0.1 * (0.6 + 0.4 * sin(2 * PI * ((k % 3 + 1) * i / N + k * 0.2))); });
+      for (let k = 0; k < 14; k++) { const f = [1047, 1175, 1319, 1568, 1760, 2093][k * 5 % 6], from = Math.floor((k + 0.4 * random()) / 14 * N); for (let i = 0; i < 15000; i++) data[(from + i) % N] += sin(2 * PI * f * i / 22050) * 0.11 * exp(-i / 3600); }
+      source.buffer = wave; source.loop = true; source.connect(g); source.start();
+      return { g: g.gain, f: source.playbackRate };
+    };
     parts = {
       roar: from('lowpass', 300, 0.4), whine: from('bandpass', 1500, 9), turbine: hum('sawtooth', 110, 700), wind: from('bandpass', 900, 0.5),
-      turbo: from('lowpass', 420, 0.8), deep: hum('triangle', 47, 200), wheels: from('lowpass', 140, 0.8), motor: hum('sawtooth', 310, 1500), rotor: chop(), boats: hum('sawtooth', 62, 520)
+      turbo: from('lowpass', 420, 0.8), deep: hum('triangle', 47, 200), wheels: from('lowpass', 140, 0.8), motor: hum('sawtooth', 310, 1500), rotor: chop(), magic: dream(), boats: hum('sawtooth', 62, 520)
     };
     noise.start();
   }
@@ -160,9 +182,9 @@ window.createSound = function createSound(camera) {
   }
 
   // ---------- Every frame ----------
-  let voices = { roar: 1, whine: 1, hum: 1, pitch: 1, turbo: 1, rotor: 0 };
-  const voice = (v) => { voices = { roar: 1, whine: 1, hum: 1, pitch: 1, turbo: 1, rotor: 0, ...v }; }; // every plane has its own (see hangar.js)
-  let was = null, spool = 0, clock = 0, next = 0;
+  let voices = { roar: 1, whine: 1, hum: 1, pitch: 1, turbo: 1, rotor: 0, magic: 0 };
+  const voice = (v) => { voices = { roar: 1, whine: 1, hum: 1, pitch: 1, turbo: 1, rotor: 0, magic: 0, ...v }; }; // every plane has its own (see hangar.js)
+  let was = null, spool = 0, clock = 0, next = 0, stride = 0;
   function reset() { was = null; spool = 0; for (const source of live) { try { source.stop(); } catch { /* it is over */ } } }
   function update(dt, now) {
     const before = was || now, { flight, fuel, grounded, gear, boosting } = now, v = now.speed;
@@ -170,10 +192,14 @@ window.createSound = function createSound(camera) {
     spool = damp(spool, flight.crashed || fuel <= 0 ? 0 : 0.25 + 0.75 * flight.throttle, SETTINGS.spool, dt);
     if (running()) {
       // Things that happened since the last frame.
-      for (let i = min(3, now.shots - before.shots); i > 0; i--) play('shot', { rate: 0.94 + random() * 0.12, loud: 0.9 + random() * 0.2 });
-      if (grounded && !before.grounded) play('tires', { rate: 0.95 + random() * 0.15 });
+      for (let i = min(3, now.shots - before.shots); i > 0; i--) play(voices.magic ? 'zap' : voices.cannon ? 'cannon' : 'shot', { rate: 0.94 + random() * 0.12, loud: 0.9 + random() * 0.2 });
+      if (grounded && !before.grounded) play(voices.magic ? 'hoof' : 'tires', { rate: 0.95 + random() * 0.15 });
       if (gear !== 'moving' && before.gear === 'moving') play('clunk');
-      if (now.held && !before.held) play('ignite');
+      if (now.held && !before.held) play(voices.magic ? 'neigh' : 'ignite', { rate: voices.magic ? 0.95 + random() * 0.12 : 1 });
+      if (voices.magic && grounded && v > 0.7 && !flight.crashed) { // three beats and a rest: a gallop
+        const old = stride; stride += dt * min(3.3, 0.9 + v * 0.16);
+        for (const beat of [0, 0.17, 0.34]) if (Math.floor(stride - beat) > Math.floor(old - beat)) play('hoof', { rate: 0.85 + beat + random() * 0.12, loud: 0.7 + beat });
+      }
       if (now.money > before.money) play('prize', { onScreen: true });
       if (now.aim === 'locked' && before.aim !== 'locked') play('lock', { onScreen: true });
       if (now.aim === 'closing' && clock > next) { play('tick', { onScreen: true }); next = clock + 0.2; }
@@ -181,14 +207,15 @@ window.createSound = function createSound(camera) {
 
       // The sounds that never stop, only change.
       const t = context.currentTime, set = (param, value) => param.setTargetAtTime(value, t, 0.05), alive = flight.crashed ? 0 : 1, fast = min(v / 250, 1.6);
-      const { roar, whine, turbine, wind, turbo, deep, wheels, motor, rotor, boats } = parts, idle = min(1, spool / 0.25);
+      const { roar, whine, turbine, wind, turbo, deep, wheels, motor, rotor, magic, boats } = parts, idle = min(1, spool / 0.25);
       set(roar.g, SETTINGS.engine * voices.roar * idle * (0.35 + 0.65 * spool) * alive); set(roar.f, 160 + 900 * spool ** 1.5);
       set(whine.g, SETTINGS.whine * voices.whine * idle * (5 - 2.5 * spool) * alive); set(whine.f, 500 + 2900 * spool);
       set(turbine.g, SETTINGS.whine * 0.45 * voices.hum * idle * alive); set(turbine.f, (45 + 130 * spool) * voices.pitch);
       set(wind.g, SETTINGS.wind * fast ** 1.7 * alive); set(wind.f, 350 + 1100 * fast);
       set(turbo.g, SETTINGS.turbo * voices.turbo * boosting * alive); set(turbo.f, 300 + 350 * boosting);
       set(deep.g, SETTINGS.turbo * 0.5 * voices.turbo * boosting * alive);
-      set(wheels.g, SETTINGS.wheels * (grounded ? min(1, v / 45) : 0) * alive);
+      set(wheels.g, SETTINGS.wheels * (grounded && !voices.magic ? min(1, v / 45) : 0) * alive);
+      set(magic.g, SETTINGS.magic * voices.magic * idle * (0.5 + 0.3 * spool + 0.6 * boosting) * alive); set(magic.f, 1 + 0.12 * boosting);
       set(motor.g, gear === 'moving' ? SETTINGS.motor * alive : 0);
       set(rotor.g, SETTINGS.rotor * voices.rotor * idle * (0.45 + 0.55 * spool) * alive); set(rotor.f, 0.35 + 0.65 * min(1, spool / 0.5) + 0.12 * spool);
       set(boats.g, SETTINGS.boats * now.boats.loud); set(boats.f, 62 * now.boats.pitch * (1 + 0.05 * sin(clock * 9)));

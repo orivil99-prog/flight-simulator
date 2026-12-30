@@ -1,5 +1,5 @@
 // Enemy drones: red delta wings that come from the east, cross the city and fly out to sea.
-// They do not shoot. All of them are drawn together, as copies of one shape.
+// These do not shoot (the hunters do, see threat.js). All of them are drawn together, as copies of one shape.
 window.createDrones = function createDrones(scene, materials, workshop) {
   'use strict';
 
@@ -20,6 +20,7 @@ window.createDrones = function createDrones(scene, materials, workshop) {
     propeller: 24,                   // radians per second
     touch: 6.5                       // closer than this to the plane = collision, metres
   };
+  const HUNTERS = 14;               // room for the dark ones that chase the pilots (see threat.js). They move by themselves
   const WIDTH = 2.5;
   const { randFloat: between, randInt, clamp, degToRad } = THREE.MathUtils;
 
@@ -85,7 +86,7 @@ window.createDrones = function createDrones(scene, materials, workshop) {
   const dark = real(new THREE.MeshStandardMaterial({ color: 0x25272a, roughness: 0.6, metalness: 0.4 }), 'drone-dark');
   const disc = real(new THREE.MeshStandardMaterial({ color: 0x1b1c1e, roughness: 0.7, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }), 'drone-disc');
   const copies = (geometry, material) => {
-    const mesh = new THREE.InstancedMesh(geometry, material, SETTINGS.most);
+    const mesh = new THREE.InstancedMesh(geometry, material, SETTINGS.most + HUNTERS);
     mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.count = 0;
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     scene.add(mesh);
@@ -96,6 +97,8 @@ window.createDrones = function createDrones(scene, materials, workshop) {
 
   // ---------- Flight ----------
   let list = [], wait = 0, clock = 0;
+  const simple = () => list.reduce((sum, drone) => sum + (drone.hunter ? 0 : 1), 0);
+  const PLAIN = new THREE.Color(1, 1, 1), DARK_RED = new THREE.Color(0.42, 0.3, 0.34);
   function addGroup(x, z, height, count) {
     const speed = between(...SETTINGS.speed), course = Math.PI / 2 + degToRad(between(-9, 9)); // west, more or less
     height = clamp(height, SETTINGS.height[0] + 25, SETTINGS.height[1] - 25);
@@ -105,7 +108,7 @@ window.createDrones = function createDrones(scene, materials, workshop) {
       list.push({ way, speed, course, fresh: true, phase: between(0, 6.3), pace: between(0.85, 1.15), shown: 0, position: way.clone(), before: way.clone(), turn: new THREE.Quaternion(), velocity: new THREE.Vector3() });
     }
   }
-  const room = () => Math.min(SETTINGS.most - list.length, randInt(...SETTINGS.group));
+  const room = () => Math.min(SETTINGS.most - simple(), randInt(...SETTINGS.group));
   function arrive(player) {
     const z = clamp(player.z, -6000, 6000) + between(-3500, 3500);
     addGroup(Math.max(9000, player.x + SETTINGS.appear), z, between(...SETTINGS.height), room());
@@ -124,14 +127,15 @@ window.createDrones = function createDrones(scene, materials, workshop) {
   const spin = new THREE.Quaternion(), BACK = new THREE.Vector3(0, 0, 1), NOTHING = new THREE.Matrix4().makeScale(0, 0, 0);
   function update(dt, player) {
     clock += dt;
-    list = list.filter((drone) => !drone.leaving || drone.shown > 0);
+    list = list.filter((drone) => !drone.leaving || drone.shown > 0 || drone.hunter);
     if ((wait -= dt) <= 0) {
-      if (list.length < SETTINGS.most) arrive(player);
+      if (simple() < SETTINGS.most) arrive(player);
       wait = SETTINGS.every;
     }
-    while (list.length < SETTINGS.fewest) arrive(player);
+    while (simple() < SETTINGS.fewest) arrive(player);
     const { metres, pace, bank, bob } = SETTINGS.sway;
     for (const drone of list) {
+      if (drone.hunter) continue;
       const { way, course, speed } = drone, sin = Math.sin(course), cos = Math.cos(course);
       way.x -= sin * speed * dt; way.z -= cos * speed * dt;
       const w = pace * drone.pace, t = clock * w + drone.phase, aside = metres * Math.sin(t);
@@ -148,19 +152,20 @@ window.createDrones = function createDrones(scene, materials, workshop) {
   // Placed after the camera, because the smallest size depends on the view.
   function draw(camera, screenHeight) {
     const pixel = 2 * Math.tan(degToRad(camera.fov / 2)) / screenHeight;               // size of a pixel, 1 metre away
+    list.length = Math.min(list.length, SETTINGS.most + HUNTERS);
     list.forEach((drone, i) => {
       const far = drone.position.distanceTo(camera.position);
       const scale = drone.shown * Math.max(SETTINGS.size * Math.max(1, far / SETTINGS.seen.from) ** SETTINGS.seen.power, SETTINGS.pixels * pixel * far / WIDTH);
       size.setScalar(scale);
       matrix.compose(drone.position, drone.turn, size);
-      for (const mesh of still) mesh.setMatrixAt(i, matrix);
+      for (const mesh of still) { mesh.setMatrixAt(i, matrix); mesh.setColorAt(i, drone.hunter ? DARK_RED : PLAIN); }
       spot.set(0, 0, PROPELLER_AT * scale).applyQuaternion(drone.turn).add(drone.position);
       spin.setFromAxisAngle(BACK, clock * SETTINGS.propeller + drone.phase).premultiply(drone.turn);
       matrix.compose(spot, spin, size);
       blades.setMatrixAt(i, matrix);
       blurred.setMatrixAt(i, far < 700 ? matrix : NOTHING);
     });
-    for (const mesh of [...still, blades, blurred]) { mesh.count = list.length; mesh.instanceMatrix.needsUpdate = true; }
+    for (const mesh of [...still, blades, blurred]) { mesh.count = list.length; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; }
   }
 
   // Did something (my plane, a missile), on its way from one point to the next, touch a drone? That drone is gone.
@@ -170,7 +175,7 @@ window.createDrones = function createDrones(scene, materials, workshop) {
       from.subVectors(before, drone.before); step.subVectors(now, drone.position).sub(from);
       from.y *= 1.6; step.y *= 1.6;                                                      // wide and flat
       const t = clamp(-from.dot(step) / Math.max(step.lengthSq(), 1e-9), 0, 1);
-      return from.addScaledVector(step, t).length() < distance;
+      return from.addScaledVector(step, t).length() < Math.max(distance, distance > 5 && drone.touch || 0);   // hunters are easier to hit
     });
   }
   const remove = (drone) => { list.splice(list.indexOf(drone), 1); };

@@ -97,6 +97,32 @@ window.PLANES = {
       fuel: { minutes: 10 }, gear: { rest: 2.45, mainAt: 0.9, side: 1.7, belly: 1.75, fastest: 400 },
       landing: { fastest: 270, sink: 8, bank: 16 }, ground: { push: 6, brakes: 7, noseUp: 95, takeoff: 125 }, glide: { ratio: 13, at: 50 }
     }
+  },
+  unicorn: {
+    name: 'חד־קרן', price: 5000, about: 'הטורבו שלו הוא קשת בענן, והקרן יורה כוכבים וניצוצות. דוהר על המסלול. פעלולים משלמים פי 1.5', stats: [0.75, 0.85, 0.6],
+    max: 1000, turbo: 1600, turboPush: 1, stall: 130, push: 0.65, pitch: 1.2, roll: 3, yaw: 0.5, turn: 0.52,
+    stock: 1.5, reload: 0.75, bullets: 900, guns: [0, 2.3, -4.85], missiles: [0, 2.3, -5.2], stunts: 1.5,
+    magic: true, rainbow: [0, 0.18, 2.25],                          // magic: stars and confetti, see rainbow.js. rainbow: where it comes out
+    size: 1.12, wide: 2.2, eye: [0, 2.2, -0.35], cabin: { nose: 0xffffff, unicorn: true }, dial: [1600, 200], flames: [],
+    voice: { roar: 0.12, whine: 0, hum: 0, pitch: 1, turbo: 0.35, magic: 1 },
+    ground: {
+      fuel: { minutes: 7 }, gear: { rest: 2, mainAt: 1.3, side: 0.4, belly: 1.1 },
+      landing: { fastest: 380 }, ground: { push: 12, brakes: 10, noseUp: 140, takeoff: 175 }, glide: { ratio: 11, at: 65 }
+    }
+  },
+  gunship: {
+    name: 'מסוק תקיפה', price: 4500, about: 'התותח מסתובב לבד אל המטרה. C יורה 8 רקטות, X משחרר נורים. חזק ומשוריין, פונה קצת לאט יותר', stats: [0.25, 0.75, 0.8],
+    max: 300, turbo: 460, turboPush: 1, stall: 0, push: 0.5, pitch: 0, roll: 0, yaw: 0, turn: 0,
+    stock: 0.5, ready: 2, reload: 1.8, heavy: 110, bullets: 300, help: 4.5, guns: [0, -1.2, -5], missiles: [2.35, -0.85, -0.9], armor: 0.65,
+    // The gun: bullets a second, how many normal bullets one counts for, where it turns, how long it is, and how far it turns to the sides, up and down (degrees).
+    cannon: { rate: 6, power: 3, at: [0, -1.12, -3.45], barrel: 1.75, wide: 50, up: 18, down: 62 },
+    // Salvos of rockets: how many in one, how many salvos, seconds between them, seconds to fill one, where they leave. power: from a boat. reach: metres.
+    rockets: { count: 8, salvos: 4, reload: 6, fill: 1.5, at: [1.5, -0.88, -1.5], power: 16, reach: 11 }, flares: 12,
+    heli: { front: 84, back: 24, side: 34, boost: 128, up: 16, down: 13, climb: 38, dive: 66, fall: 6, bump: 9, soft: 1.3, turn: 1.85, carve: 1.2, hardest: 2.35, slip: 0.34, push: 0.95, brake: 1.5, lift: 2.5, lean: 0.0062, wind: 0.0014, tilt: 32, wheels: true, flares: true,
+      tricks: { roll: 1.1, flip: 1.3, loop: 2.6, spin: 0.9 }, dash: 40, loop: 50, room: 14, start: 1.8, stop: 3, dust: 18, wide: 3.8, highest: 2500 },
+    size: 1.12, wide: 2.6, eye: [0, 0.98, -1.75], cabin: { nose: 0x5b6040, heli: true }, dial: [500, 100], flames: [], stunts: 0.5,
+    voice: { roar: 0.42, whine: 0.75, hum: 0.8, pitch: 1.25, turbo: 0.35, rotor: 1.15, cannon: 1 },
+    ground: { fuel: { minutes: 8, turbo: 2 }, gear: { rest: 2.05, mainAt: -1.1, fixed: true, drag: 0, side: 1.25 }, landing: { fastest: 45, sink: 5.5, bank: 12, bounce: 3 }, ground: { takeoff: 9999, noseUp: 9999 } }
   }
 };
 
@@ -131,14 +157,14 @@ window.createHangar = function createHangar(parts) {
     plane.remove(current.group); current = built[id]; plane.add(current.group);
     Object.assign(fly, { max: spec.max / 3.6, stall: spec.stall / 3.6, push: spec.push, pitch: spec.pitch, roll: spec.roll, yaw: spec.yaw, turn: spec.turn, wide: spec.wide, heli: spec.heli, tank: spec.tank });
     turbo.SETTINGS.speed = spec.turbo / 3.6; turbo.SETTINGS.push = spec.turboPush; turbo.place(spec.flames);
-    missiles.SETTINGS.from = spec.missiles; gun.SETTINGS.from = spec.guns; gun.SETTINGS.ammo = spec.bullets; gun.SETTINGS.help = spec.help || help;
+    missiles.SETTINGS.from = spec.missiles; gun.SETTINGS.from = spec.guns; gun.SETTINGS.ammo = spec.bullets; gun.SETTINGS.help = spec.help || help; gun.SETTINGS.rate = spec.cannon ? spec.cannon.rate : gun.RATE; gun.SETTINGS.power = spec.cannon ? spec.cannon.power : 1; gun.SETTINGS.turret = spec.cannon ? parts.turret() : null; missiles.SETTINGS.power = spec.heavy; gun.SETTINGS.magic = missiles.SETTINGS.magic = !!spec.magic;
     money.SETTINGS.stunts = spec.stunts || 1;
     explosion.suit(...(id === 'jet' ? [0xd8d8d4, 0xe6ad00] : models.SHAPES[id].colors));
     views.suit(spec); sound.voice(spec.voice);
     // The soft shadow under the plane: the jet has its own, the others use their outline.
     const { span, long } = models.SHAPES[id], metres = Math.max(span, long) * 1.2;
     landing.silhouette(id === 'jet' ? null : (g, size) => models.outline(id, g, size / metres, true), metres);
-    document.body.classList.toggle('heli', !!spec.heli);
+    document.body.classList.toggle('heli', !!spec.heli); document.body.classList.toggle('gunship', !!spec.rockets);
     document.body.classList.toggle('unarmed', !spec.stock); document.body.classList.toggle('wet', !!spec.tank);
     for (const [line, normal, other] of lines) line.textContent = spec.heli && other.heli || spec.tank && other.tank || normal;   // the same keys do other things
     tilt = 0; trip = null;
@@ -182,6 +208,7 @@ window.createHangar = function createHangar(parts) {
   }, THREE.OneMinusSrcAlphaFactor);
   smoke.mesh.material.uniforms.life = { value: 14 };
   show(smoke.mesh, 1003);
+  const rainbow = createRainbow(missiles.drawing), ahead = new THREE.Vector3();
   smoke.mesh.visible = false; let last = -1e6;                    // drawn only while there is smoke
   const tail = new THREE.Vector3(), before = new THREE.Vector3(), way = new THREE.Vector3(), spot = new THREE.Vector3();
   let next = 0, gap = 0, hue = 0, smoking = false;
@@ -226,7 +253,7 @@ window.createHangar = function createHangar(parts) {
   }
 
   // ---------- Every frame ----------
-  function reset() { smoking = false; smoke.data.info.array.fill(-1e6); smoke.touch(); last = -1e6; trip = null; tilt = 0; }
+  function reset() { rainbow.reset(); smoking = false; smoke.data.info.array.fill(-1e6); smoke.touch(); last = -1e6; trip = null; tilt = 0; }
   function update(dt) {
     const spec = PLANES[id], { gear } = LANDING, group = current.group;
     spin = damp(spin, flight.crashed || landing.fuel <= 0 ? 0 : 16 + 60 * flight.throttle + (landing.grounded && !flight.throttle ? -4 : 0), 1.5, dt);
@@ -238,14 +265,16 @@ window.createHangar = function createHangar(parts) {
       group.rotation.x = tilt; group.position.set(0, y - (y * c - z * s), z - (y * s + z * c));
     }
     if (spec.smoke && turbo.active && !flight.crashed) trail(dt, spec.smoke); else smoking = false;
+    if (spec.rainbow) rainbow.follow('me', tail.set(...spec.rainbow).applyQuaternion(plane.quaternion).add(plane.position), ahead.set(0, 0, -1).applyQuaternion(plane.quaternion), turbo.active && !flight.crashed, dt);
+    rainbow.update();
     smoke.mesh.visible = time.value - last < 14;
     if (spec.passengers) carry(dt, spec.passengers);
   }
 
   return {
-    TEXT, owned: (one) => owned.has(one), choose, buy, clear, reset, update, twin, outline: models.outline, SHAPES: models.SHAPES, IDS,
+    TEXT, owned: (one) => owned.has(one), choose, buy, clear, reset, update, twin, outline: models.outline, SHAPES: models.SHAPES, IDS, rainbow,
     gear: { pose: (...pose) => current.gear.pose(...pose) },
     start(theShop) { shop = theShop; mount(id); shop.apply(); },
-    get id() { return id; }, get spec() { return PLANES[id]; }, get trip() { return trip; }, get model() { return current.group; }
+    get id() { return id; }, get spec() { return PLANES[id]; }, get trip() { return trip; }, get model() { return current.group; }, get current() { return current; }
   };
 };
