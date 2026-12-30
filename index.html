@@ -155,10 +155,11 @@
   #friends input { box-sizing: border-box; width: 100%; padding: 10px 12px; border: 1px solid rgba(255, 255, 255, .35); border-radius: 6px; background: rgba(255, 255, 255, .1); color: #fff; font: 17px Arial, sans-serif; }
   #friends #friends-code { direction: ltr; text-align: center; text-transform: uppercase; letter-spacing: .3em; font-weight: bold; }
   #friends button { padding: 11px 12px; border: 0; border-radius: 6px; background: rgba(255, 255, 255, .16); color: #fff; font: bold 16px Arial, sans-serif; cursor: pointer; }
-  #friends #friends-open, #friends #friends-start { background: #ffd21a; color: #1b1b1b; }
+  #friends #friends-open, #friends #friends-start, #friends .invited #friends-join { background: #ffd21a; color: #1b1b1b; }
   #friends a { padding: 11px 12px; border-radius: 6px; background: #1c8f4d; color: #fff; font: bold 16px Arial, sans-serif; text-align: center; text-decoration: none; }
   #friends a:hover { filter: brightness(1.15); }
   #friends a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  #friends .invited #friends-open { background: rgba(255, 255, 255, .16); color: #fff; }
   #friends button:hover:enabled { filter: brightness(1.15); }
   #friends #friends-start:disabled { background: #4a5662; color: #c8d0d8; cursor: default; }
   #friends button:focus-visible, #friends input:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
@@ -273,7 +274,7 @@
         <button id="friends-open" type="button">לפתוח חדר חדש</button>
         <label>או להצטרף לחדר עם קוד <input id="friends-code" maxlength="4" autocomplete="off" spellcheck="false" placeholder="ABCD"></label>
         <button id="friends-join" type="button">להצטרף</button>
-        <p class="small">כרגע החדר מחבר רק בין חלונות באותו דפדפן במחשב הזה. החיבור בין מחשבים יגיע בשלב הבא.</p>
+        <p class="small">עד ארבעה שחקנים בחדר. לכל אחד צריך מחשב עם מקלדת.</p>
         <button id="friends-close" type="button">חזרה למשחק (Esc)</button>
       </div>
       <div id="friends-inside" hidden>

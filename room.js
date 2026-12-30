@@ -211,6 +211,7 @@ window.createRoom = function createRoom(parts) {
   find('open').addEventListener('click', () => { saveName(); enter(random(4, LETTERS), true); });
   find('join').addEventListener('click', join);
   codeBox.addEventListener('keydown', (event) => { if (event.key === 'Enter') join(); });
+  nameBox.addEventListener('keydown', (event) => { if (event.key === 'Enter' && codeBox.value) join(); });
   startButton.addEventListener('click', start);
   find('out').addEventListener('click', () => leave());
   find('back').addEventListener('click', () => toggle(false));
@@ -228,7 +229,7 @@ window.createRoom = function createRoom(parts) {
   if (reload) setTimeout(() => { toggle(true); enter(saved[0], false, true); }, 0);
   // An invitation: the code is already written.
   const invited = (new URLSearchParams(location.search).get('room') || '').toUpperCase().slice(0, 4);
-  if (invited && !reload) { codeBox.value = invited; setTimeout(() => toggle(true), 0); }
+  if (invited && !reload) { codeBox.value = invited; door.classList.add('invited'); setTimeout(() => toggle(true), 0); }
 
   return {
     SETTINGS, clean, draw, finish, toggle, key, enter, leave, start, ids, color, nameOf, crewList, players,
