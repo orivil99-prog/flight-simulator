@@ -34,7 +34,10 @@ window.createReds = function createReds(parts) {
 
   let random, boats, people, events, number, wave, wait, through, down, waveThrough, waveDown, running, plan;
   const any = (a, b) => a + random() * (b - a);
-  const tell = (kind, what = {}) => events.push({ kind, ...what });
+  // role: alone, or in a room: host (decides everything) or guest (see the end of this file, and guard.js).
+  let role = 'alone', extra = 0, quiet = SETTINGS.quiet, by = '';
+  const watcher = { heard: null };
+  const tell = (kind, what = {}) => { const event = { kind, by, ...what }; events.push(event); if (watcher.heard) watcher.heard(event); };
 
   // ---------- Where they can land: the openings between the breakwaters ----------
   const zones = [];
@@ -92,7 +95,7 @@ window.createReds = function createReds(parts) {
     return { list, ship: n % 3 === 0, speed: Math.min(SETTINGS.faster[1], 1 + SETTINGS.faster[0] * (n - 1)), sides: n >= 4 ? 2 : 1 };
   }
   function begin(at) {
-    wave++; running = true; waveThrough = waveDown = 0; plan = planOf(wave);
+    wave++; running = true; waveThrough = waveDown = 0; plan = planOf(wave + extra);
     // The first wave comes to the north, near the airport.
     const from = wave === 1 ? zones.filter((z) => z.where === 'north') : zones;
     const first = at ?? zones.indexOf(from[Math.floor(random() * from.length)]);
@@ -111,7 +114,7 @@ window.createReds = function createReds(parts) {
     const K = SETTINGS.kinds[kind], y = K.high * 0.45;
     const boat = {
       id: ++number, kind, zone, state: 'coming', time: 0, shown: 0, health: K.health, speed: K.speed * plan.speed * (kind === 'ship' ? 1 : any(0.94, 1.06)), now: 0,
-      position: vector(x, y, z), before: vector(x, y, z), velocity: vector(), heading: -Math.PI / 2, lean: any(-1, 1), crew: [], next: 0,
+      position: vector(x, y, z), before: vector(x, y, z), velocity: vector(), heading: -Math.PI / 2, lean: any(-1, 1), crew: [], next: 0, aside,
       path: kind === 'ship' ? [[-SETTINGS.ship.stops, z]] : [[-320, zone.z + aside], [-K.long * 0.32, zone.z + aside]]
     };
     boat.now = boat.speed;
@@ -209,12 +212,13 @@ window.createReds = function createReds(parts) {
   }
   function update(dt) {
     if (dt <= 0) return;
+    if (role === 'guest') { follow(dt); return; }
     if (!running && (wait -= dt) <= 0 && zones.length) begin();
     for (const b of [...boats]) moveBoat(b, dt);
     for (const p of people) movePerson(p, dt);
     boats = boats.filter((b) => !b.gone); people = people.filter((p) => !p.gone);
     if (running && !boats.some((b) => b.state !== 'empty' && b.state !== 'sinking') && !people.some((p) => p.state !== 'hit' && !p.counted)) {
-      running = false; wait = SETTINGS.quiet;
+      running = false; wait = quiet;
       const [always, more, most] = SETTINGS.bonus;
       tell('end', { wave, through: waveThrough, down: waveDown, bonus: waveThrough ? 0 : Math.min(most, always + more * wave) });
     }
@@ -226,6 +230,7 @@ window.createReds = function createReds(parts) {
     if (p.state === 'hit') return;
     const sank = p.state === 'aboard';
     p.state = 'hit'; p.time = 0; p.side = way ? Math.atan2(-way.x, -way.z) : p.heading; down++; waveDown++;
+    if (role === 'guest' && !sank) claimed.add(p.id);                // tell the host
     if (sank) p.gone = true;                                          // went down with the boat
     tell('down', { person: p, prize: SETTINGS.person.prize });
   }
@@ -233,7 +238,11 @@ window.createReds = function createReds(parts) {
     if (!alive(b)) return;
     b.health -= amount;
     tell('damage', { boat: b, place, amount });
+    if (role === 'guest') { harmed.set(b.id, (harmed.get(b.id) || 0) + amount); b.health = Math.max(b.health, 0.5); return; } // the host decides when it sinks
     if (b.health > 0) return;
+    sink(b);
+  }
+  function sink(b) {
     b.state = 'sinking'; b.time = 0;
     for (const p of b.crew) if (p.state === 'aboard') fall(p);
     tell('sunk', { boat: b, prize: SETTINGS.kinds[b.kind].prize });
@@ -296,11 +305,130 @@ window.createReds = function createReds(parts) {
   function clear() {
     random = city.build.randomFrom(seed); boats = []; people = []; events = []; number = wave = through = down = waveThrough = waveDown = 0;
     running = false; wait = SETTINGS.first; plan = planOf(1);
+    role = 'alone'; extra = 0; quiet = SETTINGS.quiet; by = ''; claimed.clear(); harmed.clear(); met = false;
   }
+
+  // ---------- The same attack in several browsers ----------
+  // The host packs where everybody is, in short numbers. A guest moves them on between the reports and corrects them softly.
+  // What a guest hits, he sees at once; he tells the host: hits on every boat, summed up, and the numbers of the people.
+  const KINDS = ['raft', 'boat', 'ship'], BOAT = ['coming', 'waiting', 'landing', 'empty', 'sinking'], PERSON = ['jump', 'run', 'hit'];
+  const claimed = new Set(), harmed = new Map();
+  let met = false;                                                   // did I hear a report already?
+  function share(theRole, rules) {
+    if (theRole === 'host' && role === 'guest') carryOn();
+    if (theRole === 'guest') for (const one of [...boats, ...people]) one.goal = one.position.clone(); // until the first report
+    role = theRole; claimed.clear(); harmed.clear();
+    if (rules) { extra = rules.extra; quiet = rules.quiet; }
+  }
+  const r = Math.round;
+  function pack() {
+    return {
+      w: [wave, running ? 1 : 0, r(wait * 10), through, down, waveThrough, waveDown, number, extra],
+      b: boats.map((b) => [b.id, KINDS.indexOf(b.kind), zones.indexOf(b.zone), BOAT.indexOf(b.state), r(b.position.x * 10), r(b.position.z * 10), r(b.heading * 1000), r(b.now * 10), r(b.speed * 100), r(b.health * 10), r(b.time * 10), b.path.length, r(b.aside * 10), b.crew.reduce((sum, p) => sum + (p.state === 'aboard' ? 1 << p.seat : 0), 0)]),
+      q: people.filter((p) => p.state !== 'aboard' && !p.gone).map((p) => [p.id, zones.indexOf(p.zone), p.seat, PERSON.indexOf(p.state), r(p.position.x * 10), r(p.position.z * 10), r(p.velocity.x * 10), r(p.velocity.z * 10), (p.counted ? 1 : 0) + (p.leaving ? 2 : 0)])
+    };
+  }
+  const sound = (list, long, most) => Array.isArray(list) && list.length <= most && list.every((one) => Array.isArray(one) && one.length === long && one.every((n) => Number.isFinite(n) && Math.abs(n) < 1e7));
+  function newPerson(id, boat, i, zone) {
+    const person = { id, boat, seat: i, zone, state: 'aboard', time: 0, shown: 1, position: vector(), velocity: vector(), from: vector(), heading: 0, chest: { position: vector(), velocity: null }, goal: vector(), speed: any(...SETTINGS.person.speed), pace: any(0, 6.3), drift: any(-0.75, 0.75), look: (id * 0.618) % 1, counted: false, stay: any(...SETTINGS.inside) };
+    person.chest.velocity = person.velocity; people.push(person);
+    if (boat) boat.crew.push(person);
+    return person;
+  }
+  // A report of the host. False if it cannot be right.
+  function unpack(d) {
+    if (role !== 'guest' || !d || !sound([d.w], 9, 1) || !sound(d.b, 14, 60) || !sound(d.q, 9, 120)) return false;
+    if (!d.b.every((b) => KINDS[b[1]] && zones[b[2]] && BOAT[b[3]]) || !d.q.every((q) => zones[q[1]] && PERSON[q[3]] && SEATS.boat[q[2]])) return false;
+    const silent = !met, [w, run, rest, t, dn, wt, wd, num, more] = d.w, had = { wave, running };
+    met = true; const list = events; if (silent) events = [];
+    const listed = new Set(), byId = new Map(boats.map((b) => [b.id, b])), who = new Map(people.map((p) => [p.id, p]));
+    extra = more; number = Math.max(number, num);
+    if (w !== wave) plan = planOf(w + extra);
+    for (const [id, kind, zone, state, x, z, heading, speedNow, speed, health, time, legs, aside, mask] of d.b) {
+      const K = SETTINGS.kinds[KINDS[kind]], at = vector(x / 10, K.high * 0.45, z / 10);
+      let b = byId.get(id);
+      if (!b) {
+        b = { id, kind: KINDS[kind], zone: zones[zone], state: 'coming', time: time / 10, shown: silent || time > 30 ? 1 : 0, health: K.health, speed: speed / 100, now: speedNow / 10, position: at.clone(), before: at.clone(), velocity: vector(), heading: heading / 1000, lean: (id * 0.37) % 2 - 1, crew: [], next: 0, aside: aside / 10, path: [], goal: vector() };
+        boats.push(b); byId.set(id, b);
+        if (!silent && w === wave && b.kind === 'raft') { const ship = boats.find((s) => s.kind === 'ship' && s.state === 'waiting'); if (ship) tell('sent', { boat: b, ship }); }
+      }
+      listed.add(id); b.goal.copy(at); b.turn = heading / 1000; b.now = speedNow / 10; b.speed = speed / 100; b.legs = legs; b.aside = aside / 10;
+      if (Math.abs(time / 10 - b.time) > 1) b.time = time / 10;
+      if (BOAT[state] === 'sinking') { if (b.state !== 'sinking') sink(b); } else {
+        b.health = health / 10;
+        if (b.state !== BOAT[state]) { b.state = BOAT[state]; b.time = time / 10; if (b.state === 'landing') tell('landed', { boat: b }); }
+        for (let i = 0; i < SEATS.boat.length; i++) if (mask & 1 << i && SEATS[b.kind]?.[i]) { listed.add(id + 1 + i); if (!who.has(id + 1 + i)) who.set(id + 1 + i, newPerson(id + 1 + i, b, i, b.zone)); }
+      }
+    }
+    for (const [id, zone, i, state, x, z, vx, vz, flags] of d.q) {
+      listed.add(id);
+      let p = who.get(id);
+      if (!p) { if (claimed.has(id) || PERSON[state] === 'hit') continue; p = newPerson(id, null, i, zones[zone]); p.state = 'run'; p.position.set(x / 10, 0, z / 10); }
+      p.goal.set(x / 10, 0, z / 10);
+      if (p.state === 'hit') continue;                                 // I hit him, the host will hear it
+      if (PERSON[state] === 'hit') { drop(p); continue; }
+      p.velocity.set(vx / 10, 0, vz / 10);
+      if (p.state === 'aboard') { p.state = 'jump'; p.time = 0; p.from.copy(p.position); if (PERSON[state] === 'run') { p.state = 'run'; p.position.copy(p.goal); } }
+      if (flags & 1 && !p.counted) { p.counted = true; p.time = 0; tell('through', { person: p }); }
+      if (flags & 2) p.leaving = true;
+    }
+    // Gone since the last report I heard: a boat at sea sank, and people fell, as many as the host counted.
+    for (const b of boats) if (!listed.has(b.id) && b.state !== 'sinking') { if (b.state === 'coming' || b.state === 'waiting') sink(b); else b.gone = true; }
+    for (const p of people) if (!listed.has(p.id) && p.state !== 'hit') { if (p.state !== 'aboard' && !p.counted && down < dn) fall(p); else p.gone = true; }
+    for (const id of claimed) if (!listed.has(id)) claimed.delete(id);
+    for (const id of harmed.keys()) if (!listed.has(id)) harmed.delete(id);
+    wave = w; running = !!run; wait = rest / 10; through = t; down = dn; waveThrough = wt; waveDown = wd;
+    if (w > had.wave && run && d.b.length) tell('wave', { wave, where: zones[d.b[0][2]].where, ship: d.b.some((b) => b[1] === 2), place: vector(-1500, 2, zones[d.b[0][2]].z) });
+    if (had.running && !run) { const [always, big, most] = SETTINGS.bonus; tell('end', { wave, through: wt, down: wd, bonus: wt ? 0 : Math.min(most, always + big * wave) }); }
+    if (silent) events = list;
+    return true;
+  }
+  // Somebody else hit him.
+  function drop(p) { const mine = claimed.has(p.id); fall(p); if (!mine) claimed.delete(p.id); }
+  function follow(dt) {
+    if (!running) wait = Math.max(0, wait - dt);
+    const soft = 1 - Math.exp(-4 * dt);
+    for (const b of boats) {
+      b.time += dt; b.before.copy(b.position); b.shown = Math.min(1, b.shown + dt / 3);
+      if (b.state === 'sinking') b.now = damp(b.now, 0, 0.5, dt); else {
+        const turn = (b.turn ?? b.heading) - b.heading; b.heading += Math.atan2(Math.sin(turn), Math.cos(turn)) * soft;
+      }
+      b.velocity.set(-Math.sin(b.heading), 0, -Math.cos(b.heading)).multiplyScalar(b.now);
+      b.position.addScaledVector(b.velocity, dt);
+      if (b.state !== 'sinking') { b.goal.addScaledVector(b.velocity, dt); if (b.goal.distanceTo(b.position) > 60) b.position.copy(b.goal); else b.position.lerp(b.goal, soft); }
+      if (b.state === 'empty' && b.time > SETTINGS.empty) b.shown = Math.max(0, 1 - (b.time - SETTINGS.empty) / 2);
+      if (b.state === 'sinking' && b.time > SETTINGS.kinds[b.kind].sinks) b.gone = true;
+    }
+    for (const p of people) {
+      if (p.state !== 'run') { movePerson(p, dt); continue; }
+      p.time += dt; p.goal.addScaledVector(p.velocity, dt); p.position.addScaledVector(p.velocity, dt); p.position.lerp(p.goal, soft); p.position.y = 0;
+      const speed = Math.hypot(p.velocity.x, p.velocity.z);
+      if (speed > 0.3) { const turn = Math.atan2(-p.velocity.x, -p.velocity.z) - p.heading; p.heading += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-10 * dt)); }
+      p.pace += speed * dt * 1.75;
+      if (p.leaving && (p.shown -= dt * 2) <= 0) p.gone = true;
+      p.chest.position.copy(p.position).setY(1.2);
+    }
+    boats = boats.filter((b) => !b.gone); people = people.filter((p) => !p.gone);
+  }
+  // The host is gone: from now on I decide.
+  function carryOn() {
+    plan = planOf(wave + extra);
+    for (const b of boats) {
+      const wide = SETTINGS.kinds[b.kind], z = b.zone.z + b.aside;
+      b.path = b.kind === 'ship' ? [[-SETTINGS.ship.stops, z]] : [[-320, z], [-wide.long * 0.32, z]].slice(b.legs === 1 ? 1 : 0);
+      if (b.state === 'coming' && !b.path.length) b.path = [[-wide.long * 0.32, z]];
+      b.next = b.state === 'waiting' ? SETTINGS.ship.every / 2 : 0;
+    }
+    for (const p of people) p.speed = any(...SETTINGS.person.speed) * Math.sqrt(plan.speed);
+  }
+  const claims = () => ({ b: Object.fromEntries([...harmed].map(([id, sum]) => [id, r(sum * 100) / 100])), p: [...claimed] });
+  // What a guest hit, at the host.
+  function struck(id, amount, who) { const b = boats.find((one) => one.id === id); if (b) { by = who; harm(b, amount, b.position.clone()); by = ''; } }
+  function stopped(id, who) { const p = people.find((one) => one.id === id); if (p && standing(p)) { by = who; fall(p); by = ''; } }
   clear();
 
   return {
-    SETTINGS, SEATS, zones, mapOf, update, clear, begin, launch, harm, bullet, ground, missile, blast,
+    SETTINGS, SEATS, zones, mapOf, update, clear, begin, launch, harm, share, pack, unpack, claims, struck, stopped, bullet, ground, missile, blast,
     // A new flight: the attack goes on, but a new wave gives time to take off.
     restart() { if (wave) wait = Math.max(wait, SETTINGS.again); },
     hits: (from, to, margin = 1) => boatOn(from, to, margin, true),
@@ -309,6 +437,7 @@ window.createReds = function createReds(parts) {
     get targets() { return boats.filter(alive); },                    // for the crosshair, the missiles and the radar
     get aims() { return [...boats.filter(alive), ...people.filter(standing).map((p) => p.chest)]; }, // for the gun
     get state() { return { wave, wait, running, through, down, waveThrough, waveDown, left: people.filter((p) => p.state !== 'hit' && !p.counted).length }; },
-    set wait(seconds) { wait = seconds; }
+    set wait(seconds) { wait = seconds; },
+    set watch(heard) { watcher.heard = heard; }, get role() { return role; }
   };
 };

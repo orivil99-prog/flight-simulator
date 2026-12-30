@@ -185,7 +185,7 @@ window.createMates = function createMates(parts) {
 
   // ---------- Names on the screen ----------
   const holder = document.getElementById('names'), seen = vector();
-  const status = (id) => { const words = doing(id); return duel().on ? `${duel().kills(id)} הפלות${words ? ` · ${words}` : ''}` : words; };
+  const status = (id) => { const words = doing(id); return duel().on ? `${duel().score(id)}${words ? ` · ${words}` : ''}` : words; };
   const doing = (id) => { const mate = mates.get(id); return id === room.id ? 'אני' : !room.flying ? '' : !mate ? TEXT.waiting : mate.lost ? TEXT.lost : mate.crashed ? TEXT.crashed : mate.news.waiting ? TEXT.stopped : ''; };
   function mark() {
     for (const mate of mates.values()) {

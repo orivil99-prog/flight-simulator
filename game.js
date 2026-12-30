@@ -53,7 +53,7 @@
     if (!USED_KEYS.includes(event.code)) return;
     event.preventDefault();
     keys.add(keyboard.key(event.code));
-    if (event.code === 'KeyR' && !(event.repeat && duel && duel.on)) newFlight();
+    if (event.code === 'KeyR' && !(event.repeat && match() && match().on)) newFlight();
     if (event.repeat) return;                                      // holding a key counts once
     if (event.code === 'Escape') { keys.clear(); pause.toggle(true); return; }
     if (event.code === 'KeyK') { keys.clear(); landing.say(keyboard.toggle() ? 'מקלדת לרואי פועלת: האותיות והחצים התחלפו' : 'מקלדת לרואי כבויה: המקשים חזרו לרגיל', 4); }
@@ -80,7 +80,7 @@
       else {
         const target = aim.locked, shot = missiles.fire(target, flight.speed);
         sound.play(shot ? 'missile' : 'click');
-        if (shot && duel && duel.on) duel.launched(target && target.id ? target : null);
+        if (shot && match() && match().on) match().launched(target && target.id ? target : null);
         if (shot && target) aim.fired();                         // on to the next drone
         if (!missiles.stock) landing.say(landing.TEXT.stockEmpty, 4); else if (shot && missiles.stock === 2) landing.say(landing.TEXT.stockLow);
       }
@@ -103,12 +103,15 @@
   const turn = new THREE.Quaternion(), euler = new THREE.Euler();
   const messageElement = document.getElementById('message');
 
+  // The game with friends that was chosen in the room, or null.
+  const match = () => (net ? (room.game === 'guard' ? guard : duel) : null);
+
   // A new flight starts on the runway. inAir: over the sea, for tests.
   function restart(inAir = false) {
     plane.position.set(-500, 300, 2200);
     plane.rotation.set(0, -0.35, 0);
-    const battle = !!duel && duel.on;                              // in a dogfight everybody starts in the air (see duel.js)
-    if (battle) { duel.put(); inAir = true; }
+    const battle = !!match() && match().on;                        // with friends everybody starts in the air (see duel.js, guard.js)
+    if (battle) { match().put(); inAir = true; }
     landing.reset();
     if (!inAir) { plane.position.set(airport.x, 0, airport.north + LANDING.start.from + (room && room.flying ? room.place * mates.SETTINGS.apart : 0)); landing.park(LANDING.start.toward); }
     const power = battle ? 0.7 : 0.4;
@@ -128,7 +131,7 @@
     hangar.reset();
     if (fly.heli) copter.reset();
     tanker.reset();                                               // the fires stay
-    reds.restart();                                               // the attack goes on too
+    if (!battle) reds.restart();                                               // the attack goes on too
     sound.reset();
     views.reset();
     explosion.clear();
@@ -140,7 +143,7 @@
   }
 
   // The key R and the button: in a dogfight it is not free.
-  const newFlight = () => { if (duel && duel.on) duel.again(); else restart(); };
+  const newFlight = () => { if (match() && match().on) match().again(); else restart(); };
 
   function updateFlight(dt) {
     if (!fly.heli) flight.throttle = THREE.MathUtils.clamp(flight.throttle + axis('KeyW', 'KeyS') * 0.35 * dt, 0, 1);
@@ -202,7 +205,7 @@
     crashView.setFromEuler(euler.set(-0.24, Math.atan2(-forward.x, -forward.z), 0, 'YXZ'));
     euler.order = 'XYZ';
     messageElement.textContent = `${withDrone ? 'התנגשת בכטב"ם' : why.trim() || 'התרסקת'}. R מתחיל טיסה חדשה`;
-    if (duel && duel.on) duel.fell(why.trim());
+    if (match() && match().on) match().fell(why.trim());
   }
 
   // ---------- Camera behind the plane ----------
@@ -228,20 +231,21 @@
   const world = { clear() { fires.clear(); reds.clear(); redsView.clear(); } };                            // a full start over
   const hangar = createHangar({ plane, jet: { group: jet, gear: jetGear }, dress, flight, landing, missiles, gun, turbo, views, sound, money, explosion, fly, LANDING, airport, copter, tanker, fires: world, newJet: () => createPlane(materials) }); // all the planes (see hangar.js)
   const shop = createShop({ missiles, turbo, radar, money, hangar, landing, restart });     // upgrades (see shop.js)
-  // ---------- Flying with friends (see net.js, room.js, mates.js, duel.js) ----------
+  // ---------- Flying with friends (see net.js, room.js, mates.js, duel.js, guard.js) ----------
   // Only on a page that has the window for it. Without a room nothing here changes the game.
   function together(on, news) {
     shop.toggle(false); pause.toggle(false); keys.clear();
     document.body.classList.toggle('together', on);
     world.clear(); mates.clear();
-    if (on) duel.begin(news.r, news.l, news.z); else duel.stop();
+    if (on) match().begin(news.r, news.l, news.z); else { duel.stop(); guard.stop(); }
     restart();
-    if (on) duel.hello();
+    if (on) match().hello();
   }
   const net = document.getElementById('friends') && createNet();
-  const room = net && createRoom({ net, plane: () => hangar.id, battle: () => duel, fly: (news) => together(true, news), leave: () => together(false), heard: (...news) => { if (room.flying) mates.hear(...news); duel.heard(...news); }, gone: (id) => mates.remove(id), prepare: (types) => mates.prepare(types), status: (id) => mates.status(id), tell: (...words) => landing.say(...words) });
-  const mates = net && createMates({ scene, materials, camera, hangar, explosion, room, net, duel: () => duel, plane, flight, turbo, landing, city, dress, speed });
+  const room = net && createRoom({ net, plane: () => hangar.id, battle: () => match(), fly: (news) => together(true, news), leave: () => together(false), heard: (...news) => { if (room.flying) mates.hear(...news); match().heard(...news); }, gone: (id) => mates.remove(id), prepare: (types) => mates.prepare(types), status: (id) => mates.status(id), tell: (...words) => landing.say(...words) });
+  const mates = net && createMates({ scene, materials, camera, hangar, explosion, room, net, duel: () => match(), plane, flight, turbo, landing, city, dress, speed });
   const duel = net && createDuel({ net, room, mates, plane, flight, hangar, gun, missiles, explosion, sound, landing, airport, money, speed, crash, restart });
+  const guard = net && createGuard({ net, room, mates, plane, flight, hangar, gun, missiles, sound, landing, money, reds, tracers: (dt) => duel.tracers(dt), settle: () => redsView.settle(), crash, restart }); // together against the reds
   const pause = createPause({ sound, restart: newFlight, keyboard, room });                  // Escape (see pause.js)
   const calm = {};
   function updateCamera(dt) {
@@ -336,7 +340,7 @@
     for (const _ of gun.update(dt, keys.has('KeyQ') && !flight.crashed && !landing.grounded, flight.speed)) money.earn('drone');
     const { low } = gun.SETTINGS;
     if (bullets && !gun.ammo) landing.say(landing.TEXT.bulletsEmpty, 4); else if (bullets > low && gun.ammo <= low) landing.say(landing.TEXT.bulletsLow(gun.ammo));
-    if (friends) duel.update(dt);
+    if (friends) match().update(dt);
     tanker.update(dt, keys.has('KeyF'));
     fires.update(dt, camera);
     money.update(dt, !flight.crashed);
@@ -362,5 +366,5 @@
   });
 
   // For testing from the browser console.
-  window.sim = { scene, camera, renderer, plane, flight, city, atmosphere, water, clouds, speed, turbo, explosion, drones, radar, aim, missiles, gun, sound, pause, keyboard, money, hangar, copter, fires, tanker, reds, redsView, room, mates, duel, net, shop, airport, landing, views, restart };
+  window.sim = { scene, camera, renderer, plane, flight, city, atmosphere, water, clouds, speed, turbo, explosion, drones, radar, aim, missiles, gun, sound, pause, keyboard, money, hangar, copter, fires, tanker, reds, redsView, room, mates, duel, guard, net, shop, airport, landing, views, restart };
 })();

@@ -3,13 +3,14 @@
 // and because every browser works this out by itself, all of them agree.
 window.createRoom = function createRoom(parts) {
   'use strict';
-  const { net, plane, fly, leave: left, heard, gone, tell, prepare, battle } = parts;    // battle: see duel.js
+  const { net, plane, fly, leave: left, heard, gone, tell, prepare, battle } = parts;    // battle: the game that was chosen, see duel.js and guard.js
 
   // ---------- All settings ----------
   const SETTINGS = {
     most: 4,                       // players in a room
     beat: 1.6, beatFlying: 3,      // seconds between "I am here"
     quiet: 6.5,                    // without a word for so long: out of the list before the flight
+    deaf: 5,                       // the host is silent for so long during the flight: somebody else takes over
     gone: 20,                      // the same during the flight
     find: 4,                       // seconds to look for a room, after the server answered
     server: 12,                    // seconds to look for the server
@@ -22,7 +23,7 @@ window.createRoom = function createRoom(parts) {
     code: 'קוד של חדר הוא ארבע אותיות באנגלית', none: (code) => `לא נמצא חדר ${code}. כדאי לבדוק את הקוד, ושהחלון של מי שפתח את החדר עדיין פתוח`,
     full: 'החדר מלא: יש בו כבר ארבעה שחקנים', wire: 'הדפדפן הזה לא תומך במשחק עם חברים. כדאי לנסות Chrome או Edge',
     off: 'אין חיבור לשרת. כדאי לבדוק את האינטרנט ולנסות שוב', connecting: 'מתחבר לשרת...', broken: 'החיבור נותק. מתחברים שוב...', back: 'החיבור חזר',
-    invite: (code, link) => `בואו לקרב אוויר מעל תל אביב! ✈️\nקוד החדר: ${code}\n${link}\n(צריך מחשב עם מקלדת)`,
+    invite: (code, link) => `בואו לטוס איתי מעל תל אביב! ✈️\nקוד החדר: ${code}\n${link}\n(צריך מחשב עם מקלדת)`,
     looking: 'מחפש את החדר...', here: (name) => `${name} בחדר`, away: (name) => `${name} יצא מהחדר`
   };
   const now = () => performance.now() / 1000;
@@ -33,7 +34,7 @@ window.createRoom = function createRoom(parts) {
 
   // ---------- Who is here ----------
   // state: out, joining (looking for the room), lobby (waiting), flying.
-  let state = 'out', id = '', code = '', host = '', since = 0, beatAt = 0, names = '';
+  let state = 'out', id = '', code = '', host = '', game = 'duel', term = 0, since = 0, beatAt = 0, names = '';
   const players = new Map();                                        // the others: { name, plane, seen, born, flying }
   const ids = () => [id, ...players.keys()].sort();
   const color = (who) => SETTINGS.colors[Math.max(0, ids().indexOf(who)) % SETTINGS.colors.length];
@@ -45,7 +46,7 @@ window.createRoom = function createRoom(parts) {
   }
   function beat(ask = 0) {
     beatAt = now();
-    net.send('me', { n: myName(), m: plane(), h: host, s: state === 'flying' ? 1 : 0, q: ask, i: host === id ? ids() : 0, o: over, z: host === id && over && state === 'lobby' ? battle().past() : 0, l: host === id && state === 'flying' ? Math.round(battle().left) : 0 });
+    net.send('me', { n: myName(), m: plane(), h: host, g: game, y: term, s: state === 'flying' ? 1 : 0, q: ask, i: host === id ? ids() : 0, o: over, z: host === id && over && state === 'lobby' ? battle().past() : 0, l: host === id && state === 'flying' ? Math.round(battle().left) : 0 });
   }
 
   // again: this page was loaded again. If nobody is left in the room, it is opened again.
@@ -56,7 +57,7 @@ window.createRoom = function createRoom(parts) {
     if (!/^[a-z0-9]{6}$/.test(id)) id = random(6, 'abcdefghijkmnpqrstuvwxyz23456789');
     keep(tab, 'flight-simulator-id', id);
     if (!net.join(code, id)) { warn(TEXT.wire); return; }
-    battle().forget(); over = 0;
+    battle().forget(); over = 0; term = 0;
     again = back; reached = false;
     players.clear(); state = open ? 'lobby' : 'joining'; host = open ? id : ''; since = now();
     warn(net.ready ? (open ? '' : TEXT.looking) : TEXT.connecting); beat(1); draw(); remember();
@@ -83,9 +84,16 @@ window.createRoom = function createRoom(parts) {
     if (!stay) remember();
     warn(why); draw();
   }
+  // The host chooses the game: a dogfight, or defending the city together.
+  const GAMES = { duel: ['קרב אוויר', 'כל אחד לעצמו: ראשון ל־10 הפלות, או מי שמוביל אחרי 8 דקות', 'להתחיל קרב', 'קרב נוסף'], guard: ['הגנה משותפת', 'קבוצה אחת נגד האדומים: לעצור 5 גלים מהים, לפני ש־30 נכנסים לעיר', 'להתחיל להגן', 'להגן שוב'] };
+  function choose(wanted, mine = true) {
+    if (!Object.hasOwn(GAMES, wanted) || wanted === game || state === 'flying' || (mine && host !== id)) return;
+    battle().forget(); game = wanted; battle().forget(); over = 0;
+    if (mine) beat(); draw();
+  }
   function start() {
     if (state !== 'lobby' || host !== id || !net.ready) return;
-    const news = { i: ids(), r: Math.floor(Date.now() / 1000), l: battle().SETTINGS.minutes * 60 };
+    const news = { i: ids(), g: game, y: term, r: Math.floor(Date.now() / 1000), l: battle().SETTINGS.minutes * 60 };
     net.send('start', news); take(news);
   }
   function take(news) { state = 'flying'; toggle(false); fly(news); beat(); draw(); }
@@ -117,16 +125,18 @@ window.createRoom = function createRoom(parts) {
     if (state === 'joining') { state = 'lobby'; since = now(); host = typeof d.h === 'string' ? d.h : from; warn(''); }
     if (from === host && d.l > 0 && state === 'flying') battle().sync(d.l);
     if (d.h === from && host !== from) {                            // somebody says that he is the host
-      if (from < host || (host !== id && !players.has(host))) host = from; else if (host === id) beat();
+      const his = Number.isInteger(d.y) ? d.y : 0;                  // the later one is right: he took over while the other was silent
+      if (his > term || (his === term && (from < host || (host !== id && !players.has(host))))) { host = from; term = his; } else if (host === id) beat();
     }
+    if (from === host) { if (state === 'lobby' && d.g) choose(d.g, false); if (d.y > term && d.y < 1e6) term = d.y; }
     if (from === host && Array.isArray(d.i)) for (const who of [...players.keys()]) if (!d.i.includes(who) && now() - players.get(who).born > 4) forget(who);
     if (state === 'lobby') prepare([...players.values()].map((other) => other.plane));
     if (state === 'flying' && from === host && !d.s && d.o && d.o === battle().round) { battle().learn(d.z); battle().finish(false); }    // I did not hear the end
     if (d.q) beat();
-    if (host === id && state === 'flying' && !d.s) net.send('start', { i: ids(), to: from, r: battle().round, l: battle().left, z: battle().past() });   // he came late, or did not hear the start
+    if (host === id && state === 'flying' && !d.s) net.send('start', { i: ids(), to: from, g: game, y: term, r: battle().round, l: battle().left, z: battle().past() });   // he came late, or did not hear the start
     draw();
   });
-  net.on('start', (d, from) => { if (state === 'lobby' && from === host && (!d.to || d.to === id) && Number.isInteger(d.r) && d.r !== over) take(d); });
+  net.on('start', (d, from) => { if (state === 'lobby' && from === host && (!d.to || d.to === id) && Number.isInteger(d.r) && d.r !== over) { choose(d.g, false); take(d); } });
   net.on('full', (d) => { if (d.to === id && state !== 'flying' && now() - since < 8) leave(TEXT.full); });
   net.on('bye', (d, from) => { if (players.has(from)) forget(from); });
   net.on('p', (d, from) => {
@@ -143,7 +153,9 @@ window.createRoom = function createRoom(parts) {
     if (!net.ready) return;                                          // connecting: nobody is silent, I just do not hear
     if (state === 'joining') { if (t - since > SETTINGS.find) { const wanted = code; if (again) enter(wanted, true); else leave(TEXT.none(wanted)); } else if (t - beatAt > 1) beat(1); return; }
     for (const [who, one] of [...players]) if (t - one.seen > (state === 'flying' ? SETTINGS.gone : SETTINGS.quiet)) forget(who);
-    if (host !== id && !players.has(host) && t - since > 2) { host = ids()[0]; draw(); }
+    // The host is silent: the next one takes over (in the attack on the city everybody waits for him).
+    const silent = (who) => who !== id && t - (players.get(who)?.seen ?? -1e6) > SETTINGS.deaf;
+    if (host !== id && t - since > 2 && (!players.has(host) || (state === 'flying' && silent(host)))) { host = ids().filter((who) => !silent(who))[0]; if (host === id) { term++; beat(); } draw(); }
     if (t - beatAt > (state === 'flying' ? SETTINGS.beatFlying : SETTINGS.beat)) beat();
   }, 400);
   addEventListener('pagehide', () => { if (code) keep(tab, ROOM, JSON.stringify([code, Date.now()])); leave('', true); });
@@ -173,22 +185,25 @@ window.createRoom = function createRoom(parts) {
     rows(list, (who) => [PLANES[who === id ? plane() : players.get(who).plane].name, who === host && 'פתח את החדר', who === id && 'אני'].filter(Boolean).join(' · '));
     const result = state === 'lobby' ? battle().results() : null, table = find('results');
     table.hidden = !result; if (result) score(table, result);
-    startButton.textContent = result ? 'קרב נוסף' : 'להתחיל קרב';
+    startButton.textContent = GAMES[game][result ? 3 : 2];
+    for (const button of find('games').children) { button.setAttribute('aria-pressed', button.dataset.game === game); button.disabled = !mine || state !== 'lobby'; }
+    find('about').textContent = GAMES[game][1];
     startButton.hidden = state !== 'lobby' || !mine; startButton.disabled = !players.size || !net.ready;
-    waiting.textContent = state === 'flying' ? 'הקרב מתנהל עכשיו' : !mine ? 'מחכים שמי שפתח את החדר יתחיל' : players.size ? '' : 'מחכים לחברים. שולחים להם את הקוד או את הקישור';
+    waiting.textContent = state === 'flying' ? 'המשחק מתנהל עכשיו' : !mine ? 'מחכים שמי שפתח את החדר יתחיל' : players.size ? '' : 'מחכים לחברים. שולחים להם את הקוד או את הקישור';
     waiting.hidden = !waiting.textContent;
-    find('back').textContent = state === 'flying' ? 'חזרה לקרב (Esc)' : 'לטוס לבד בינתיים (Esc)';
+    find('back').textContent = state === 'flying' ? 'חזרה לטיסה (Esc)' : 'לטוס לבד בינתיים (Esc)';
     crewList(parts.status);
   }
-  function score(table, { title, list: places }) {
+  function score(table, { title, note, list: places }) {
+    const more = document.createElement('p'); more.className = 'small'; more.textContent = note || ''; more.hidden = !note;
     const head = document.createElement('h2'), lines = document.createElement('ol');
     head.textContent = title;
     lines.replaceChildren(...places.map((one) => {
       const row = document.createElement('li'), dot = document.createElement('i'), name = document.createElement('b'), words = document.createElement('span');
-      dot.style.background = one.color; name.textContent = one.name; words.textContent = `${one.kills} הפלות · נפל ${one.deaths}`;
+      dot.style.background = one.color; name.textContent = one.name; words.textContent = one.words;
       row.append(dot, name, words); return row;
     }));
-    table.replaceChildren(head, lines);
+    table.replaceChildren(head, more, lines);
   }
   // The small list on the screen. status(who): a word about somebody, for example that he stopped.
   function crewList(status) {
@@ -212,6 +227,7 @@ window.createRoom = function createRoom(parts) {
   find('join').addEventListener('click', join);
   codeBox.addEventListener('keydown', (event) => { if (event.key === 'Enter') join(); });
   nameBox.addEventListener('keydown', (event) => { if (event.key === 'Enter' && codeBox.value) join(); });
+  for (const button of find('games').children) button.addEventListener('click', () => choose(button.dataset.game));
   startButton.addEventListener('click', start);
   find('out').addEventListener('click', () => leave());
   find('back').addEventListener('click', () => toggle(false));
@@ -232,8 +248,8 @@ window.createRoom = function createRoom(parts) {
   if (invited && !reload) { codeBox.value = invited; door.classList.add('invited'); setTimeout(() => toggle(true), 0); }
 
   return {
-    SETTINGS, clean, draw, finish, toggle, key, enter, leave, start, ids, color, nameOf, crewList, players,
-    get open() { return open; }, get state() { return state; }, get flying() { return state === 'flying'; }, get id() { return id; }, get host() { return host; }, get code() { return code; },
+    SETTINGS, clean, choose, draw, finish, toggle, key, enter, leave, start, ids, color, nameOf, crewList, players,
+    get open() { return open; }, get state() { return state; }, get flying() { return state === 'flying'; }, get id() { return id; }, get host() { return host; }, get code() { return code; }, get game() { return game; }, get term() { return term; },
     get place() { return Math.max(0, ids().indexOf(id)); }          // my place on the runway
   };
 };

@@ -156,6 +156,22 @@ window.createDuel = function createDuel(parts) {
   const news = () => (on ? { r: round, l: Math.ceil(health), b: shield > 0 ? 1 : 0, f: firing ? 1 : 0, h: dealt, k: mine().killed, x: mine().deaths } : null);
 
   // ---------- Every frame ----------
+  // His bullets are only drawn here: his own browser decides what they hit.
+  function tracers(dt) {
+    for (const mate of mates.list) {
+      if (mate.crashed || mate.lost || !mate.look) { mate.firing = false; continue; }
+      if (!mate.firing) continue;
+      const { guns } = PLANES[mate.look.type];
+      mate.wait = Math.max((mate.wait || 0) - dt, -dt);
+      nose.set(0, 0, -1).applyQuaternion(mate.quaternion);
+      while (mate.wait <= 0) {
+        mate.wait += 1 / gun.SETTINGS.rate; mate.side = -(mate.side || 1); mate.bang = ((mate.bang || 0) + 1) % 2;
+        gunAt.set(mate.side * guns[0], guns[1], guns[2]).applyQuaternion(mate.quaternion).add(mate.position);
+        gun.show(gunAt, nose, gun.SETTINGS.speed + mate.velocity.length());
+        if (!mate.bang) sound.play('shot', { place: mate.position, rate: 0.94 + Math.random() * 0.12 });
+      }
+    }
+  }
   let smoke = 0;
   const nose = vector(), gunAt = vector(), push = vector();
   function update(dt) {
@@ -172,20 +188,9 @@ window.createDuel = function createDuel(parts) {
     if (shooting !== firing) { firing = shooting; mates.say(false); }
     if (landing.grounded && flight.speed < 0.5 && airport.under(plane.position.x, plane.position.z) && health < SETTINGS.health && !(dead > 0)) { health = Math.min(SETTINGS.health, health + SETTINGS.repair * dt); if (health === SETTINGS.health && !healed) { healed = true; landing.say(TEXT.repaired, 3); } }
 
+    tracers(dt);
     for (const mate of mates.list) {
-      if (mate.crashed || mate.lost || !mate.look) { mate.firing = false; continue; }
-      // His bullets are only drawn here: his own browser decides what they hit.
-      if (mate.firing) {
-        const { guns } = PLANES[mate.look.type];
-        mate.wait = Math.max((mate.wait || 0) - dt, -dt);
-        nose.set(0, 0, -1).applyQuaternion(mate.quaternion);
-        while (mate.wait <= 0) {
-          mate.wait += 1 / gun.SETTINGS.rate; mate.side = -(mate.side || 1); mate.bang = ((mate.bang || 0) + 1) % 2;
-          gunAt.set(mate.side * guns[0], guns[1], guns[2]).applyQuaternion(mate.quaternion).add(mate.position);
-          gun.show(gunAt, nose, gun.SETTINGS.speed + mate.velocity.length());
-          if (!mate.bang) sound.play('shot', { place: mate.position, rate: 0.94 + Math.random() * 0.12 });
-        }
-      }
+      if (mate.crashed || mate.lost || !mate.look) continue;
       if (mate.health < 40 && (mate.smoke = (mate.smoke || 0) - dt) <= 0) { mate.smoke = 0.07; explosion.puff(mate.position, push.copy(mate.velocity).multiplyScalar(0.3), 0.12, 1.1, 0.55); }
     }
     if (health < 40 && !flight.crashed && (smoke -= dt) <= 0) { smoke = 0.07; explosion.puff(plane.position, push.copy(mates.speed).multiplyScalar(0.3), 0.12, 1.1, 0.55); }
@@ -208,7 +213,7 @@ window.createDuel = function createDuel(parts) {
   }
   net.on('end', (d) => { if (d.r === round) finish(false); });
   function results() {
-    const list = [...scores].map(([id, { name, color, deaths }]) => ({ id, name: name || 'טייס', color, kills: kills(id), deaths })).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
+    const list = [...scores].map(([id, { name, color, deaths }]) => ({ id, name: name || 'טייס', color, kills: kills(id), deaths, words: `${kills(id)} הפלות · נפל ${deaths}` })).sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
     if (!list.length) return null;
     const even = list.length > 1 && list[0].kills === list[1].kills && list[0].deaths === list[1].deaths;
     return { list, winner: even ? '' : list[0].id, title: even ? TEXT.even : list[0].id === room.id ? TEXT.me : TEXT.winner(list[0].name) };
@@ -233,7 +238,7 @@ window.createDuel = function createDuel(parts) {
   }
 
   return {
-    SETTINGS, TEXT, foes, begin, fresh, put, fell, again, struck, launched, heard, news, update, finish, results, stop, forget, hello, past, learn, kills, hurt, get deaths() { return mine().deaths; },
+    SETTINGS, TEXT, foes, begin, fresh, put, fell, again, struck, launched, heard, news, update, finish, results, tracers, score: (id) => `${kills(id)} הפלות`, stop, forget, hello, past, learn, kills, hurt, get deaths() { return mine().deaths; },
     sync(seconds) { if (on && Number.isFinite(seconds) && Math.abs(seconds - left()) > 1.5) endAt = now() + clamp(seconds, 0, SETTINGS.minutes * 60); },
     get on() { return on; }, get round() { return round; }, get left() { return left(); }, get health() { return health; }, get shield() { return shield; }, get dead() { return dead > 0; }
   };

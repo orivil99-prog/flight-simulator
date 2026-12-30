@@ -345,7 +345,9 @@ window.createRedsView = function createRedsView(parts) {
     loud = damp(loud, Math.min(1.4, all), 6, dt); pitch = damp(pitch, high, 3, dt);
     return { loud, pitch };
   }
+  // The game ends now: pay for what happened in the last moment.
+  function settle() { listen(reds.news()); payPeople(); }
   function clear() { told = {}; sum = count = 0; poses.clear(); reds.news(); }
 
-  return { SETTINGS, TEXT, update, mark, engines, clear, onBoat };
+  return { settle, SETTINGS, TEXT, update, mark, engines, clear, onBoat };
 };
