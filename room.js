@@ -121,12 +121,12 @@ window.createRoom = function createRoom(parts) {
       players.set(from, one = { born: now() });
       if (state === 'flying') setTimeout(() => players.has(from) && tell(TEXT.here(nameOf(from)), 3), 0);
     }
-    one.name = clean(d.n); one.plane = Object.hasOwn(PLANES, d.m) ? d.m : 'jet'; one.seen = now(); one.flying = !!d.s;
+    one.name = clean(d.n); one.plane = Object.hasOwn(PLANES, d.m) ? d.m : 'jet'; one.seen = now(); one.flying = !!d.s; one.leads = d.h === from;
     if (state === 'joining') { state = 'lobby'; since = now(); host = typeof d.h === 'string' ? d.h : from; warn(''); }
     if (from === host && d.l > 0 && state === 'flying') battle().sync(d.l);
     if (d.h === from && host !== from) {                            // somebody says that he is the host
       const his = Number.isInteger(d.y) ? d.y : 0;                  // the later one is right: he took over while the other was silent
-      if (his > term || (his === term && (from < host || (host !== id && !players.has(host))))) { host = from; term = his; } else if (host === id) beat();
+      if (his > term || (his === term && (from < host || (host !== id && !players.get(host)?.leads)))) { host = from; term = his; } else if (host === id) beat();
     }
     if (from === host) { if (state === 'lobby' && d.g) choose(d.g, false); if (d.y > term && d.y < 1e6) term = d.y; }
     if (from === host && Array.isArray(d.i)) for (const who of [...players.keys()]) if (!d.i.includes(who) && now() - players.get(who).born > 4) forget(who);
