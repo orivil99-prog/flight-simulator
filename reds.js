@@ -36,7 +36,7 @@ window.createReds = function createReds(parts) {
   const any = (a, b) => a + random() * (b - a);
   // role: alone, or in a room: host (decides everything) or guest (see the end of this file, and guard.js).
   let role = 'alone', extra = 0, quiet = SETTINGS.quiet, by = '';
-  const watcher = { heard: null };
+  const watcher = { heard: null, busy: () => false };              // busy: something else of this wave still flies (see raid.js)
   const tell = (kind, what = {}) => { const event = { kind, by, ...what }; events.push(event); if (watcher.heard) watcher.heard(event); };
 
   // ---------- Where they can land: the openings between the breakwaters ----------
@@ -217,7 +217,7 @@ window.createReds = function createReds(parts) {
     for (const b of [...boats]) moveBoat(b, dt);
     for (const p of people) movePerson(p, dt);
     boats = boats.filter((b) => !b.gone); people = people.filter((p) => !p.gone);
-    if (running && !boats.some((b) => b.state !== 'empty' && b.state !== 'sinking') && !people.some((p) => p.state !== 'hit' && !p.counted)) {
+    if (running && !watcher.busy() && !boats.some((b) => b.state !== 'empty' && b.state !== 'sinking') && !people.some((p) => p.state !== 'hit' && !p.counted)) {
       running = false; wait = quiet;
       const [always, more, most] = SETTINGS.bonus;
       tell('end', { wave, through: waveThrough, down: waveDown, bonus: waveThrough ? 0 : Math.min(most, always + more * wave) });
@@ -438,6 +438,8 @@ window.createReds = function createReds(parts) {
     get aims() { return [...boats.filter(alive), ...people.filter(standing).map((p) => p.chest)]; }, // for the gun
     get state() { return { wave, wait, running, through, down, waveThrough, waveDown, left: people.filter((p) => p.state !== 'hit' && !p.counted).length }; },
     set wait(seconds) { wait = seconds; },
-    set watch(heard) { watcher.heard = heard; }, get role() { return role; }
+    set watch(heard) { watcher.heard = heard; }, set busy(ask) { watcher.busy = ask; },
+    enter(many) { through += many; waveThrough += many; },            // others who got into the city
+    get role() { return role; }
   };
 };

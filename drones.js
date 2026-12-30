@@ -180,5 +180,7 @@ window.createDrones = function createDrones(scene, materials, workshop) {
     return drone || null;
   }
 
-  return { SETTINGS, reset, update, draw, touched, near, remove, addGroup, get list() { return list; } };
+  // With friends nobody flies by himself here (see raid.js): only the propellers turn.
+  const tick = (dt) => { clock += dt; };
+  return { SETTINGS, tick, reset, update, draw, touched, near, remove, addGroup, get list() { return list; } };
 };

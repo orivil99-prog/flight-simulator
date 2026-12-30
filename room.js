@@ -85,7 +85,7 @@ window.createRoom = function createRoom(parts) {
     warn(why); draw();
   }
   // The host chooses the game: a dogfight, or defending the city together.
-  const GAMES = { duel: ['קרב אוויר', 'כל אחד לעצמו: ראשון ל־10 הפלות, או מי שמוביל אחרי 8 דקות', 'להתחיל קרב', 'קרב נוסף'], guard: ['הגנה משותפת', 'קבוצה אחת נגד האדומים: לעצור 5 גלים מהים, לפני ש־30 נכנסים לעיר', 'להתחיל להגן', 'להגן שוב'] };
+  const GAMES = { duel: ['קרב אוויר', 'כל אחד לעצמו: ראשון ל־10 הפלות, או מי שמוביל אחרי 8 דקות', 'להתחיל קרב', 'קרב נוסף'], guard: ['הגנה משותפת', 'קבוצה אחת נגד האדומים: לעצור 5 גלים של סירות וכטב"מים, לפני ש־40 נכנסים לעיר. כטב"ם שמגיע נחשב כמו 3', 'להתחיל להגן', 'להגן שוב'] };
   function choose(wanted, mine = true) {
     if (!Object.hasOwn(GAMES, wanted) || wanted === game || state === 'flying' || (mine && host !== id)) return;
     battle().forget(); game = wanted; battle().forget(); over = 0;

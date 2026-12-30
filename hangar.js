@@ -70,13 +70,16 @@ window.PLANES = {
     }
   },
   heli: {
-    name: 'מסוק', price: 2000, about: 'ממריא ישר למעלה, מרחף במקום ופונה לכל כיוון. מדויק עם המקלע', stats: [0.15, 0.9, 0.2],
+    name: 'מסוק', price: 2000, about: 'ממריא ישר למעלה, מרחף במקום, פונה חד וצולל. X עם חץ עושה סלטות ובורג', stats: [0.15, 1, 0.2],
     max: 250, turbo: 380, turboPush: 1, stall: 0, push: 0.5, pitch: 0, roll: 0, yaw: 0, turn: 0,
     stock: 0.5, reload: 1, bullets: 700, help: 4.5, guns: [0.07, -1.05, -3.95], missiles: [1.7, -0.8, -0.8],
     // front, back, side, boost (turbo), up, down, fall (no fuel), bump (a wall is only touched), soft (last metre before landing): m/s. turn: radians per second.
     // push, brake, lift: how quickly the speed changes. lean, wind, tilt (most, degrees): how it leans. start, stop: seconds of the rotor. dust, wide, highest: metres.
-    heli: { front: 70, back: 22, side: 26, boost: 105, up: 14, down: 11, fall: 6, bump: 5, soft: 1.3, turn: 1.15, push: 0.7, brake: 1.15, lift: 2.2, lean: 0.0062, wind: 0.0016, tilt: 24, start: 1.6, stop: 3, dust: 16, wide: 3.4, highest: 2500 },
-    size: 0.95, wide: 2.4, eye: [0, 0.55, -2.1], cabin: { nose: 0x27405c, heli: true }, dial: [500, 100], flames: [],
+    // climb, dive: up and down when it flies fast. carve: how much the sideways keys turn it then. hardest: the sharpest turn. slip: how much it slides in a turn (0 to 1).
+    // tricks: seconds of every stunt. dash: speed to the side in a roll. loop: slowest speed in a loop. room: lowest height for a stunt.
+    heli: { front: 70, back: 26, side: 36, boost: 105, up: 17, down: 13, climb: 38, dive: 62, fall: 6, bump: 7, soft: 1.3, turn: 2.3, carve: 1.5, hardest: 2.9, slip: 0.3, push: 1.1, brake: 1.7, lift: 2.8, lean: 0.0062, wind: 0.0016, tilt: 34,
+      tricks: { roll: 0.95, flip: 1.15, loop: 2.4, spin: 0.75 }, dash: 42, loop: 45, room: 12, start: 1.6, stop: 3, dust: 16, wide: 3.4, highest: 2500 },
+    size: 0.95, wide: 2.4, eye: [0, 0.55, -2.1], cabin: { nose: 0x27405c, heli: true }, dial: [500, 100], flames: [], stunts: 0.5,
     voice: { roar: 0.3, whine: 0.7, hum: 0.6, pitch: 1.5, turbo: 0.3, rotor: 1 },
     ground: { fuel: { minutes: 8, turbo: 2 }, gear: { rest: 1.8, mainAt: 0, fixed: true, drag: 0, side: 1.2 }, landing: { fastest: 45, sink: 5, bank: 12, bounce: 3 }, ground: { takeoff: 9999, noseUp: 9999 } }
   },
@@ -135,6 +138,7 @@ window.createHangar = function createHangar(parts) {
     // The soft shadow under the plane: the jet has its own, the others use their outline.
     const { span, long } = models.SHAPES[id], metres = Math.max(span, long) * 1.2;
     landing.silhouette(id === 'jet' ? null : (g, size) => models.outline(id, g, size / metres, true), metres);
+    document.body.classList.toggle('heli', !!spec.heli);
     document.body.classList.toggle('unarmed', !spec.stock); document.body.classList.toggle('wet', !!spec.tank);
     for (const [line, normal, other] of lines) line.textContent = spec.heli && other.heli || spec.tank && other.tank || normal;   // the same keys do other things
     tilt = 0; trip = null;

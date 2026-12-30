@@ -213,16 +213,18 @@
   #turbo[data-state=on] i { background: #ff9a2e; }
   #turbo[data-state=empty] i { background: #e2483d; }
   #turbo[data-state=empty] span::after { content: ' - נטען מחדש'; }
+  body:not(.heli) .heli-only { display: none; }
 </style>
 </head>
 <body>
   <div id="hud" class="panel" dir="rtl"></div>
   <div id="help" class="panel" dir="rtl">
     <b data-roi="S ‏/‏ W">חץ למטה / למעלה</b><span data-heli="אחורה / קדימה">האף למעלה / למטה</span>
-    <b data-roi="D ‏/‏ A">חץ ימינה / שמאלה</b><span data-heli="תנועה לצד">גלגול</span>
+    <b data-roi="D ‏/‏ A">חץ ימינה / שמאלה</b><span data-heli="הצידה, ובמהירות: פנייה חדה">גלגול</span>
     <b data-roi="חץ שמאלה / ימינה">A / D</b><span data-heli="סיבוב שמאלה / ימינה">פנייה שמאלה / ימינה</span>
-    <b data-roi="חץ למעלה">W</b><span data-heli="למעלה">יותר מנוע</span>
-    <b data-roi="חץ למטה">S</b><span data-heli="למטה">פחות מנוע, ועל הקרקע בלם</span>
+    <b data-roi="חץ למעלה">W</b><span data-heli="למעלה, ובמהירות: נסיקה">יותר מנוע</span>
+    <b data-roi="חץ למטה">S</b><span data-heli="למטה, ובמהירות: צלילה">פחות מנוע, ועל הקרקע בלם</span>
+    <b class="heli-only">X + חץ, או A / D</b><span class="heli-only">סלטות, בורג וסיבוב חד</span>
     <b>רווח (להחזיק)</b><span>טורבו</span>
     <b>T</b><span>כוונת</span>
     <b>F</b><span data-tank="שפיכת מים (להחזיק)">ירי טיל</span>
@@ -341,6 +343,7 @@
   <script src="room.js"></script>
   <script src="mates.js"></script>
   <script src="duel.js"></script>
+  <script src="raid.js"></script>
   <script src="guard.js"></script>
   <script src="game.js"></script>
 </body>

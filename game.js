@@ -44,7 +44,7 @@
   // event.code is the physical key, so this also works with a Hebrew layout.
   const keyboard = createKeyboard();                               // the arrows and W, A, S, D can change places (see keyboard.js)
   const keys = new Set();
-  const USED_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyB', 'KeyT', 'KeyF', 'KeyE', 'KeyG', 'KeyV', 'KeyQ', 'KeyM', 'KeyK', 'KeyP', 'Escape', 'Space'];
+  const USED_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyB', 'KeyT', 'KeyF', 'KeyE', 'KeyG', 'KeyV', 'KeyQ', 'KeyM', 'KeyK', 'KeyP', 'KeyX', 'Escape', 'Space'];
   addEventListener('keydown', (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (room && room.open) { room.key(event); return; }            // the window of the friends (see room.js)
@@ -74,6 +74,7 @@
     if (event.code === 'KeyV') landing.say(views.next(), 1.5);
     if (event.code === 'KeyE') { keys.clear(); shop.toggle(true); }
     if (event.code === 'KeyT') aim.toggle();
+    if (event.code === 'KeyX' && !fly.heli && !flight.crashed) landing.say('התרגילים של X הם רק במסוק', 2);
     if (event.code === 'KeyG' && !flight.crashed) landing.toggleGear();
     if (event.code === 'KeyF' && !flight.crashed) {
       if (landing.grounded) landing.say(landing.TEXT.noFire);
@@ -142,6 +143,8 @@
     speed.forget();
   }
 
+  // A drone fell. In the defence it belongs to the whole team (see guard.js).
+  const shotDown = (drone) => { if (guard && guard.on) guard.shot(drone); else money.earn('drone'); };
   // The key R and the button: in a dogfight it is not free.
   const newFlight = () => { if (match() && match().on) match().again(); else restart(); };
 
@@ -186,7 +189,7 @@
   }
   // The helicopter flies in another way (see heli.js). The keys stay the same.
   function flyHelicopter(dt, boosted) {
-    const wrong = copter.update(dt, { up: axis('KeyW', 'KeyS'), front: axis('ArrowUp', 'ArrowDown'), side: axis('ArrowRight', 'ArrowLeft'), turn: axis('KeyA', 'KeyD') }, boosted);
+    const wrong = copter.update(dt, { up: axis('KeyW', 'KeyS'), front: axis('ArrowUp', 'ArrowDown'), side: axis('ArrowRight', 'ArrowLeft'), turn: axis('KeyA', 'KeyD'), trick: keys.has('KeyX') }, boosted);
     if (wrong) crash(false, wrong);
   }
   function rollOnGround(dt) {
@@ -227,7 +230,7 @@
   const copter = createHelicopter({ plane, flight, forward, before: planeBefore, landing, turbo, explosion, city, airport, settings: () => fly.heli });
   const fires = createFires({ scene, city, missiles, explosion, speed, money, landing, clouds });        // burning buildings (see fires.js)
   const tanker = createTanker({ plane, flight, landing, missiles, explosion, fires, sound, city, camera, settings: () => fly.tank }); // water (see tanker.js)
-  const redsView = createRedsView({ scene, materials, city, water, reds, explosion, sound, money, landing, sun: atmosphere.uniforms.sunDirection.value });
+  const redsView = createRedsView({ others: () => (guard && guard.on ? drones.list : []), scene, materials, city, water, reds, explosion, sound, money, landing, sun: atmosphere.uniforms.sunDirection.value });
   const world = { clear() { fires.clear(); reds.clear(); redsView.clear(); } };                            // a full start over
   const hangar = createHangar({ plane, jet: { group: jet, gear: jetGear }, dress, flight, landing, missiles, gun, turbo, views, sound, money, explosion, fly, LANDING, airport, copter, tanker, fires: world, newJet: () => createPlane(materials) }); // all the planes (see hangar.js)
   const shop = createShop({ missiles, turbo, radar, money, hangar, landing, restart });     // upgrades (see shop.js)
@@ -245,11 +248,12 @@
   const room = net && createRoom({ net, plane: () => hangar.id, battle: () => match(), fly: (news) => together(true, news), leave: () => together(false), heard: (...news) => { if (room.flying) mates.hear(...news); match().heard(...news); }, gone: (id) => mates.remove(id), prepare: (types) => mates.prepare(types), status: (id) => mates.status(id), tell: (...words) => landing.say(...words) });
   const mates = net && createMates({ scene, materials, camera, hangar, explosion, room, net, duel: () => match(), plane, flight, turbo, landing, city, dress, speed });
   const duel = net && createDuel({ net, room, mates, plane, flight, hangar, gun, missiles, explosion, sound, landing, airport, money, speed, crash, restart });
-  const guard = net && createGuard({ net, room, mates, plane, flight, hangar, gun, missiles, sound, landing, money, reds, tracers: (dt) => duel.tracers(dt), settle: () => redsView.settle(), crash, restart }); // together against the reds
+  const raid = net && createRaid({ drones, city, reds, explosion, landing, money });   // drones in the waves (see raid.js)
+  const guard = net && createGuard({ raid, net, room, mates, plane, flight, hangar, gun, missiles, sound, landing, money, reds, tracers: (dt) => duel.tracers(dt), settle: () => redsView.settle(), crash, restart }); // together against the reds
   const pause = createPause({ sound, restart: newFlight, keyboard, room });                  // Escape (see pause.js)
   const calm = {};
   function updateCamera(dt) {
-    cameraRotation.slerp(flight.crashed ? crashView : plane.quaternion, 1 - Math.exp(-4 * dt));
+    cameraRotation.slerp(flight.crashed ? crashView : fly.heli ? copter.view : plane.quaternion, 1 - Math.exp((fly.heli ? -6 : -4) * dt));
     views.update(dt, flight, { fuel: landing.fuel, charge: turbo.charge, boosting: turbo.strength, gear: landing.gearState(), axisPitch: axis('ArrowDown', 'ArrowUp'), axisRoll: axis('ArrowLeft', 'ArrowRight') });
     // A helicopter uses much power also when it stands still: the camera must not think that it speeds up.
     speed.placeCamera(dt, cameraRotation, fly.heli ? Object.assign(calm, flight, { throttle: 0 }) : flight, views.look, views.SETTINGS.eye, views.SETTINGS.arc); // distance, width of the view, shake (see speed.js)
@@ -330,14 +334,15 @@
     last = now;
     if (!flight.crashed) updateFlight(dt);
     landing.update(dt);
-    if (!friends) drones.update(dt, plane.position);
-    if (!flight.crashed && drones.touched(planeBefore, plane.position, drones.SETTINGS.touch + (fly.wide - 2) * 2)) crash(true);
+    if (friends) drones.tick(dt); else drones.update(dt, plane.position);
+    const rammed = !flight.crashed && drones.touched(planeBefore, plane.position, drones.SETTINGS.touch + (fly.wide - 2) * 2);
+    if (rammed) { if (friends) shotDown(rammed); crash(true, 'התנגשת בכטב"ם'); }
     if (!friends) reds.update(dt); else { mates.report(dt); mates.update(dt); }
     const boat = !flight.crashed && plane.position.y < 40 && reds.hits(planeBefore, plane.position);
     if (boat) crash(false, boat.boat.kind === 'ship' ? 'התנגשת באונייה' : 'התנגשת בסירה');
-    for (const _ of missiles.update(dt)) money.earn('drone');
+    for (const drone of missiles.update(dt)) shotDown(drone);
     const bullets = gun.ammo;
-    for (const _ of gun.update(dt, keys.has('KeyQ') && !flight.crashed && !landing.grounded, flight.speed)) money.earn('drone');
+    for (const drone of gun.update(dt, keys.has('KeyQ') && !flight.crashed && !landing.grounded, flight.speed)) shotDown(drone);
     const { low } = gun.SETTINGS;
     if (bullets && !gun.ammo) landing.say(landing.TEXT.bulletsEmpty, 4); else if (bullets > low && gun.ammo <= low) landing.say(landing.TEXT.bulletsLow(gun.ammo));
     if (friends) match().update(dt);
@@ -366,5 +371,5 @@
   });
 
   // For testing from the browser console.
-  window.sim = { scene, camera, renderer, plane, flight, city, atmosphere, water, clouds, speed, turbo, explosion, drones, radar, aim, missiles, gun, sound, pause, keyboard, money, hangar, copter, fires, tanker, reds, redsView, room, mates, duel, guard, net, shop, airport, landing, views, restart };
+  window.sim = { scene, camera, renderer, plane, flight, city, atmosphere, water, clouds, speed, turbo, explosion, drones, radar, aim, missiles, gun, sound, pause, keyboard, money, hangar, copter, fires, tanker, reds, redsView, room, mates, duel, guard, raid, net, shop, airport, landing, views, restart };
 })();
