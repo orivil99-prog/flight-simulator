@@ -85,7 +85,7 @@
   #lock text { direction: rtl; text-anchor: end; fill: #ffe1de; font: bold 14px Arial, sans-serif; paint-order: stroke; stroke: rgba(0, 0, 0, .6); stroke-width: 2.5px; }
   #money { top: 16px; left: auto; right: 16px; font-size: 22px; font-weight: bold; color: #ffd21a; }
   #prizes { position: fixed; top: 19%; left: 0; right: 0; text-align: center; color: #ffd21a; font: bold 22px/1.5 Arial, sans-serif; text-shadow: 0 1px 5px #000; pointer-events: none; white-space: pre; }
-  #shop { position: fixed; inset: 0; display: flex; padding: 16px; overflow: auto; background: rgba(4, 12, 22, .5); color: #fff; font: 16px/1.45 Arial, sans-serif; }
+  #shop { position: fixed; inset: 0; z-index: 35; display: flex; padding: 16px; overflow: auto; background: rgba(4, 12, 22, .5); color: #fff; font: 16px/1.45 Arial, sans-serif; }
   #shop[hidden] { display: none; }
   #shop main { margin: auto; width: 100%; max-width: 1180px; box-sizing: border-box; padding: 22px 24px; border-radius: 10px; background: rgba(10, 25, 40, .94); }
   #shop header, #shop footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
@@ -311,7 +311,7 @@
   #names span { position: absolute; bottom: 14px; left: 0; transform: translateX(-50%); white-space: nowrap; padding: 1px 7px; border-radius: 4px; background: rgba(8, 18, 30, .7); color: var(--color); font: bold 14px/1.5 Arial, sans-serif; }
   #names .edge i { left: -11px; top: -10px; border-width: 0 11px 20px; }
   #names .edge span { bottom: auto; top: 14px; }
-  #friends { position: fixed; inset: 0; display: flex; padding: 16px; overflow: auto; background: rgba(4, 12, 22, .5); color: #fff; font: 16px/1.45 Arial, sans-serif; }
+  #friends { position: fixed; inset: 0; z-index: 35; display: flex; padding: 16px; overflow: auto; background: rgba(4, 12, 22, .5); color: #fff; font: 16px/1.45 Arial, sans-serif; }
   #friends main { margin: auto; width: 100%; max-width: 400px; box-sizing: border-box; padding: 22px 24px; border-radius: 10px; background: rgba(10, 25, 40, .94); display: grid; gap: 14px; }
   #friends main > div { display: grid; gap: 12px; }
   #friends h1 { margin: 0; font-size: 26px; text-align: center; }
@@ -363,7 +363,7 @@
   #shop button:disabled { background: #4a5662; color: #c8d0d8; cursor: default; }
   #shop footer { justify-content: space-between; color: #b8c6d2; font-size: 14px; }
   #shop-reset { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  #pause { position: fixed; inset: 0; display: flex; padding: 16px; background: rgba(4, 12, 22, .5); color: #fff; font: 16px/1.45 Arial, sans-serif; }
+  #pause { position: fixed; inset: 0; z-index: 35; display: flex; padding: 16px; background: rgba(4, 12, 22, .5); color: #fff; font: 16px/1.45 Arial, sans-serif; }
   #pause[hidden] { display: none; }
   #pause main { margin: auto; width: 100%; max-width: 320px; box-sizing: border-box; padding: 22px 24px; border-radius: 10px; background: rgba(10, 25, 40, .94); display: grid; gap: 12px; }
   #pause h1 { margin: 0 0 4px; font-size: 26px; text-align: center; }
