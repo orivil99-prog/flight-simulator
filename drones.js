@@ -116,7 +116,7 @@ window.createDrones = function createDrones(scene, materials, workshop) {
   // A new flight: some drones are already over the city, the first group not far ahead.
   // ahead: -1 = the plane looks north, 1 = south.
   function reset(player, ahead = -1, far = 2900) {
-    list = []; wait = SETTINGS.every;
+    list = []; wait = SETTINGS.every; if (held) return;
     addGroup(player.x + 3100, player.z + ahead * far, 390, 3);
     while (list.length < SETTINGS.fewest + 1)
       addGroup(player.x + between(4200, 9500), player.z - ahead * between(-4500, 3500), between(...SETTINGS.height), room());
@@ -128,16 +128,18 @@ window.createDrones = function createDrones(scene, materials, workshop) {
   function update(dt, player) {
     clock += dt;
     list = list.filter((drone) => !drone.leaving || drone.shown > 0 || drone.hunter);
-    if ((wait -= dt) <= 0) {
+    if (held) for (const drone of list) if (!drone.hunter) { drone.leaving = true; drone.shown -= dt / 2; }
+    if (!held && (wait -= dt) <= 0) {
       if (simple() < SETTINGS.most) arrive(player);
       wait = SETTINGS.every;
     }
-    while (simple() < SETTINGS.fewest) arrive(player);
+    while (!held && simple() < SETTINGS.fewest) arrive(player);
     const { metres, pace, bank, bob } = SETTINGS.sway;
     for (const drone of list) {
       if (drone.hunter) continue;
       const { way, course, speed } = drone, sin = Math.sin(course), cos = Math.cos(course);
       way.x -= sin * speed * dt; way.z -= cos * speed * dt;
+      if (way.y < 500 && way.x > -300) for (const t of window.sim?.city.skyline.list || []) if (way.y < t.top + 35 && Math.hypot(t.x - way.x, t.z - way.z) < 260) { way.y += 65 * dt; break; }   // over the tall towers
       const w = pace * drone.pace, t = clock * w + drone.phase, aside = metres * Math.sin(t);
       drone.before.copy(drone.position);
       drone.position.set(way.x - cos * aside, way.y + bob * Math.sin(t * 0.73 + 1), way.z + sin * aside);
@@ -158,7 +160,7 @@ window.createDrones = function createDrones(scene, materials, workshop) {
       const scale = drone.shown * Math.max(SETTINGS.size * Math.max(1, far / SETTINGS.seen.from) ** SETTINGS.seen.power, SETTINGS.pixels * pixel * far / WIDTH);
       size.setScalar(scale);
       matrix.compose(drone.position, drone.turn, size);
-      for (const mesh of still) { mesh.setMatrixAt(i, matrix); mesh.setColorAt(i, drone.hunter ? DARK_RED : PLAIN); }
+      for (const mesh of still) { mesh.setMatrixAt(i, matrix); mesh.setColorAt(i, drone.color || (drone.hunter ? DARK_RED : PLAIN)); }
       spot.set(0, 0, PROPELLER_AT * scale).applyQuaternion(drone.turn).add(drone.position);
       spin.setFromAxisAngle(BACK, clock * SETTINGS.propeller + drone.phase).premultiply(drone.turn);
       matrix.compose(spot, spin, size);
@@ -181,11 +183,13 @@ window.createDrones = function createDrones(scene, materials, workshop) {
   const remove = (drone) => { list.splice(list.indexOf(drone), 1); };
   function touched(before, now, distance = SETTINGS.touch) {
     const drone = near(before, now, distance);
+    if (drone && drone.lives > 1) { if (clock > (drone.rest || 0)) { drone.lives--; drone.rest = clock + 1.5; drone.dodged = true; } return null; }   // somebody who is wanted (see missions.js)
     if (drone) remove(drone);
     return drone || null;
   }
 
   // With friends nobody flies by himself here (see raid.js): only the propellers turn.
   const tick = (dt) => { clock += dt; };
-  return { SETTINGS, tick, reset, update, draw, touched, near, remove, addGroup, get list() { return list; } };
+  let held = false;                                                  // a boss is here (see bosses.js)
+  return { hold(on) { held = on; }, get held() { return held; }, SETTINGS, tick, reset, update, draw, touched, near, remove, addGroup, get list() { return list; } };
 };

@@ -77,7 +77,7 @@ window.createDuel = function createDuel(parts) {
   // ---------- Being hit ----------
   function hurt(points, from) {
     if (!on || dead > 0 || shield > 0 || flight.crashed || points <= 0) return;
-    points *= hangar.spec.armor || 1;                                // the attack helicopter takes less
+    points *= hangar.fairArmor;                                      // bought armour counts half here, see hangar.js
     health -= points; last = { from, at: now() }; hurtAt = now(); healed = false;
     explosion.chip(plane.position, vector().copy(mates.speed), true); motion.jolt(points > 20 ? 0.9 : 0.25);
     if (health <= 0) { health = 0; crash(true, TEXT.fell(room.nameOf(from))); }
@@ -120,7 +120,7 @@ window.createDuel = function createDuel(parts) {
   function launched(target) {
     const m = missiles.flying.at(-1), short = (list) => list.map((n) => Math.round(n * 1000) / 1000);
     shield = 0;
-    net.send('m', { r: round, to: target ? target.id : '', a: short(m.position.toArray()), v: short(m.way.toArray()), s: Math.round(m.speed) });
+    net.send('m', { r: round, to: target ? target.id : '', a: short(m.position.toArray()), v: short(m.way.toArray()), s: Math.round(m.speed), ...(m.mark ? { u: m.mark } : null) });
   }
   const self = { position: plane.position, velocity: mates.speed, get gone() { return dead > 0; } };
   const magic = (mate) => !!(mate.look && PLANES[mate.look.type].magic);
@@ -129,7 +129,7 @@ window.createDuel = function createDuel(parts) {
     if (!on || d.r !== round || !mate || !good(d.a) || !good(d.v)) return;
     const way = vector().fromArray(d.v); if (way.length() < 0.5) return;
     const target = d.to === room.id ? self : mates.get(d.to) || null;
-    missiles.show(vector().fromArray(d.a), way.normalize(), clamp(+d.s || 200, 0, 900), target, id, magic(mate));
+    mate.doors = 0.9; missiles.show(vector().fromArray(d.a), way.normalize(), clamp(+d.s || 200, 0, 900), target, id, magic(mate), d.u === 'long' ? parts.arsenal().look('long') : null);
     sound.play(magic(mate) ? 'star' : 'missile', { place: mate.position });
   });
 
@@ -163,14 +163,14 @@ window.createDuel = function createDuel(parts) {
     for (const mate of mates.list) {
       if (mate.crashed || mate.lost || !mate.look) { mate.firing = false; continue; }
       if (!mate.firing) continue;
-      const { guns, cannon } = PLANES[mate.look.type];
+      const { guns, cannon, barrel, voice } = PLANES[mate.look.type];
       mate.wait = Math.max((mate.wait || 0) - dt, -dt);
       nose.set(0, 0, -1).applyQuaternion(mate.quaternion);
       while (mate.wait <= 0) {
-        mate.wait += 1 / (cannon ? cannon.rate : gun.RATE); mate.side = -(mate.side || 1); mate.bang = ((mate.bang || 0) + 1) % 2;
+        mate.wait += 1 / (cannon || barrel || { rate: gun.RATE }).rate; mate.side = -(mate.side || 1); mate.bang = ((mate.bang || 0) + 1) % 2;
         if (cannon) parts.gunship.friend(mate, gunAt, nose); else gunAt.set(mate.side * guns[0], guns[1], guns[2]).applyQuaternion(mate.quaternion).add(mate.position);
         gun.show(gunAt, nose, gun.SETTINGS.speed + mate.velocity.length(), magic(mate));
-        if (!mate.bang || cannon) sound.play(magic(mate) ? 'zap' : cannon ? 'cannon' : 'shot', { place: mate.position, rate: 0.94 + Math.random() * 0.12 });
+        if (!mate.bang || cannon) sound.play(magic(mate) ? 'zap' : cannon || voice.cannon ? 'cannon' : 'shot', { place: mate.position, rate: (0.94 + Math.random() * 0.12) * (voice.shot || 1) });
       }
     }
   }
@@ -188,7 +188,7 @@ window.createDuel = function createDuel(parts) {
     if (gun.shots !== shots) { shots = gun.shots; shotAt = now(); shield = 0; }
     const shooting = now() - shotAt < 0.12;
     if (shooting !== firing) { firing = shooting; mates.say(false); }
-    if (landing.grounded && flight.speed < 0.5 && airport.under(plane.position.x, plane.position.z) && health < SETTINGS.health && !(dead > 0)) { health = Math.min(SETTINGS.health, health + SETTINGS.repair * dt); if (health === SETTINGS.health && !healed) { healed = true; landing.say(TEXT.repaired, 3); } }
+    if (landing.grounded && flight.speed < 0.5 && landing.under() && health < SETTINGS.health && !(dead > 0)) { health = Math.min(SETTINGS.health, health + SETTINGS.repair * dt); if (health === SETTINGS.health && !healed) { healed = true; landing.say(TEXT.repaired, 3); } }
 
     tracers(dt);
     for (const mate of mates.list) {
@@ -235,13 +235,13 @@ window.createDuel = function createDuel(parts) {
     bar.style.transform = `scaleX(${(health / SETTINGS.health).toFixed(3)})`; box.dataset.state = shield > 0 && !dead ? 'shield' : health <= 30 ? 'low' : 'ok';
     const say = shield > 0 && !dead ? tr`מוגן` : tr`חיים`; if (words.textContent !== say) words.textContent = say;
     const chased = !dead && missiles.flying.some((m) => m.show && m.target === self && !m.gone);
-    warning.hidden = !chased; if (chased) { const words = hangar.spec.flares ? TEXT.flares : TEXT.missile; if (warning.textContent !== words) warning.textContent = words; }
+    warning.hidden = !chased; if (chased) { const words = parts.gunship.flaring() ? TEXT.flares : TEXT.missile; if (warning.textContent !== words) warning.textContent = words; }
     if (chased && now() > beep) { beep = now() + 0.45; sound.play('warn', { onScreen: true, loud: 0.8 }); }
   }
 
   return {
     SETTINGS, TEXT, foes, self, begin, fresh, put, fell, again, struck, launched, heard, news, update, finish, results, tracers, score: (id) => tr`${kills(id)} הפלות`, stop, forget, hello, past, learn, kills, hurt, get deaths() { return mine().deaths; },
     sync(seconds) { if (on && Number.isFinite(seconds) && Math.abs(seconds - left()) > 1.5) endAt = now() + clamp(seconds, 0, SETTINGS.minutes * 60); },
-    get on() { return on; }, get round() { return round; }, get left() { return left(); }, get health() { return health; }, get shield() { return shield; }, get dead() { return dead > 0; }
+    get on() { return on; }, get round() { return round; }, get left() { return left(); }, get health() { return health; }, heal() { if (!(dead > 0)) health = SETTINGS.health; }, get shield() { return shield; }, get dead() { return dead > 0; }
   };
 };

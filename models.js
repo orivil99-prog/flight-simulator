@@ -70,7 +70,7 @@ window.createModels = function createModels(tools) {
     for (const [x, z, r, long] of pods) fill([[x - r, z], [x + r, z], [x + r * 0.8, z + long], [x - r * 0.8, z + long]], second);
     wings.forEach((table, k) => {
       const half = (side) => [...table.map(([x, z]) => [side * x, z]), ...[...table].reverse().map(([x, z, long]) => [side * x, z + long])];
-      for (const side of [-1, 1]) fill(half(side), k && id !== 'jet' && id !== 'fighter' ? second : main);
+      for (const side of [-1, 1]) fill(half(side), k && !['jet', 'fighter', 'tusk', 'swing', 'ghost', 'phoenix'].includes(id) ? second : main);
       if (white || k || id === 'stealth') return;
       for (const side of [-1, 1]) { // painted tips
         const [x, z, long] = table.at(-1), [x0, z0, long0] = table.at(-2).length ? table[Math.max(0, table.length - 3)] : table[0], m = 0.75, at = (a, b) => a + (b - a) * (table.length > 2 ? 0.55 : m);
@@ -640,6 +640,94 @@ window.createModels = function createModels(tools) {
     return { gear, spin(dt, speed) { spins[0](dt, speed); spins[1](dt, speed); } };
   };
 
+  // The friendly refuelling plane (see refuel.js): four engines, and a pod under each wing where the hose comes out. Nothing on it moves.
+  SHAPES.station = {
+    colors: ['#e9edf0', '#12a5bf'], span: 46, long: 42,
+    body: [[-20.5, 0.03, 0.03, -0.75], [-20.2, 0.6, 0.58, -0.7], [-19.1, 1.35, 1.32, -0.42], [-17.2, 2.0, 2.05, -0.12], [-14.8, 2.3, 2.4, 0], [-8, 2.35, 2.45, 0], [7, 2.35, 2.45, 0], [12.5, 1.9, 2.05, 0.35], [17.5, 0.95, 1.15, 1.0], [21.4, 0.2, 0.3, 1.5]],
+    wings: [[[0, -6.2, 10, 0.13], [6, -2.2, 6.2, 0.12], [18, 5.6, 3.1, 0.1], [22, 8.3, 1.8, 0.08], [23, 9.3, 0.7, 0.02]], [[0, 15, 4.6, 0.09], [6.8, 19, 1.9, 0.08], [7.1, 19.5, 1.1, 0.02]]],
+    pods: [[8, -4.2, 1.2, 5.4], [-8, -4.2, 1.2, 5.4], [14, -0.3, 1.2, 5.4], [-14, -0.3, 1.2, 5.4]]
+  };
+  BUILD.station = (group) => {
+    const { body: table, wings: [main, tail], pods } = SHAPES.station, TEAL = '#12a5bf', WHITE = '#e9edf0', GREY = '#b9c2c9', DARK = '#2b3a46', ORANGE = '#ff8a1f';
+    const steel = standard(0xc4c9cd, 0.25, 1), black = standard(0x0e0f11, 0.9, 0), cover = standard(0xb9c2c9, 0.35, 0.3), end = table.at(-1)[0];
+    body(group, table, { around: 15, pixels: 44, base: WHITE, ease: 1.05 }, ({ width, top, y, shape, seam, color }) => {
+      const level = width / 4;
+      shape([[0, 0], [level * 0.7, 0], [level * 0.7, y(end)], [0, y(end)]], GREY); shape([[width, 0], [width - level * 0.7, 0], [width - level * 0.7, y(end)], [width, y(end)]], GREY);
+      for (const side of [-1, 1]) {
+        const s = (d) => top + side * (level - d);
+        shape([[s(-0.9), y(-18.6)], [s(-0.2), y(-19)], [s(-0.2), y(8)], [s(3.6), y(16)], [s(3.6), y(end)], [s(-0.7), y(end)], [s(-0.9), y(10)]], TEAL);
+        shape([[s(-0.2), y(-19)], [s(0.05), y(-19)], [s(0.05), y(8)], [s(3.6), y(15.2)], [s(3.6), y(16)], [s(-0.2), y(8)]], ORANGE);
+        for (const z of [-16.4, -13, 9]) seam([[s(0), y(z) - 0.5], [s(1.9), y(z) - 0.5], [s(1.9), y(z) + 0.5], [s(0), y(z) + 0.5], [s(0), y(z) - 0.5]], false);
+        color.fillStyle = DARK; color.font = 'bold 1.9px Arial'; color.textAlign = 'center';
+        color.save(); color.translate(s(1.25), y(-6.5)); color.rotate(-side * Math.PI / 2); color.fillText('AIR FUEL', 0, 0.6); color.restore();
+      }
+      for (const z of [-15, -11, -7, -3, 1, 5, 9, 13, 17]) seam([[0, y(z)], [width, y(z)]], false);
+    });
+    const at = (z) => curve(table, z);
+    put(group, surfaceThrough(8, 40, (s, t) => {
+      const a = (t - 0.5) * 2.5, z = -19.05 + s * 1.15 + Math.abs(a) * 0.38, [w, h, m] = at(z), b = Math.sin(a) * (1 - s * 0.05);
+      return [b * w * 1.012, m + h * 1.014 * Math.sqrt(Math.max(0, 1 - b * b)), z, t, s];
+    }), standard(0x10181f, 0.06, 0.8));
+    wing(group, main, { pixels: 26, base: GREY, y: -1.35, up: 0.075, ribs: 20 }, ({ shape, edge, at: u }) => {
+      for (const side of [-1, 1]) {
+        shape([[u(side * 21), 0], [u(side * 23), 0], [u(side * 23), 30], [u(side * 21), 30]], ORANGE);
+        const f = (x, k) => { const [p, q] = edge(u(side * x)); return [u(side * x), p + (q - p) * k]; }; shape([f(3, 0.74), f(17, 0.74), f(17, 1), f(3, 1)], '#a4aeb6');
+      }
+    });
+    wing(group, tail, { pixels: 40, base: GREY, y: 1.4, up: 0.08, ribs: 8 }, () => {});
+    wing(group, [[0, 11.2, 8.6, 0.08], [1.2, 13.4, 6.5, 0.09], [7.4, 18.0, 3.2, 0.08], [7.8, 18.6, 2.2, 0.03]], { pixels: 50, base: TEAL, vertical: true, y: 1.8, ribs: 5 }, (s) => {
+      s.color.fillStyle = '#ffffff'; s.color.beginPath(); s.color.moveTo(4.1, 3.6); s.color.bezierCurveTo(5.4, 5.2, 5.3, 6.6, 4.1, 6.6); s.color.bezierCurveTo(2.9, 6.6, 2.8, 5.2, 4.1, 3.6); s.color.fill();   // a drop of fuel
+    });
+    const shell = standard(TEAL, 0.3, 0.1, { side: THREE.DoubleSide }), hot = standard(0x77706a, 0.35, 1, { side: THREE.DoubleSide });
+    for (const [x, z, r, long] of pods) {
+      const y = -1.35 + Math.abs(x) * 0.075 - 1.75;
+      put(group, lathe([[0.8, 0.5], [0.86, 0.05], [0.93, 0], [1, 0.15], [1.04, 1.1], [1.0, 2.8], [0.82, 3.9], [0.78, 3.9]].map(([a, b]) => [a * r, b]), 28), shell, x, y, z);
+      put(group, new THREE.TorusGeometry(r * 0.94, 0.09, 8, 32), steel, x, y, z + 0.05);
+      put(group, new THREE.CircleGeometry(r * 0.88, 28).rotateY(Math.PI), black, x, y, z + 0.6);
+      put(group, new THREE.ConeGeometry(r * 0.28, 0.6, 16).rotateX(-Math.PI / 2), steel, x, y, z + 0.4);
+      put(group, lathe([[0.62, 3.4], [0.5, long], [0.001, long + 0.6]].map(([a, b]) => [a * r, b]), 24), hot, x, y, z);
+      put(group, new THREE.BoxGeometry(0.3, 1.1, 4), cover, x, y + 1.25, z + 3).rotation.x = -0.05;
+    }
+    for (const side of [-1, 1]) { // where the hoses come out
+      put(group, lathe([[0.001, -3.2], [0.3, -2.8], [0.5, -1.6], [0.52, 1.2], [0.4, 2.2], [0.3, 2.2]], 20), standard(ORANGE, 0.4, 0.1, { side: THREE.DoubleSide }), side * 18, -0.75, 7.4);
+      put(group, new THREE.BoxGeometry(0.2, 0.7, 2.2), cover, side * 18, -0.3, 7);
+    }
+    return {};
+  };
+
   BUILD.unicorn = (group) => createUnicorn(tools).build(group);
-  return { SHAPES, outline, build(id, createGear, size) { const group = new THREE.Group(); return { group, ...BUILD[id](group, createGear, size) }; } };
+  // A plane has about a hundred small parts. Those that never move and share a material become one, so drawing is quicker.
+  createJets({ put, standard, rod, lathe, body, wing, nozzle, pilot, glass, bow, between, curve }, SHAPES, BUILD);   // four more warplanes (see jets.js)
+  function melt(model) {
+    const meshes = [], places = new Map();
+    model.group.traverse((part) => { if (part.isMesh) meshes.push(part); });
+    const still = (part) => { part.updateMatrix(); const old = places.get(part); places.set(part, part.matrix.clone()); return !old || old.equals(part.matrix); };
+    meshes.forEach(still);
+    if (model.gear) model.gear.pose(0.4, 0.1, 0.3, 0.2); if (model.spin) model.spin(0.05, 40); if (model.act) model.act(0.6);
+    const groups = new Map();
+    for (const part of meshes) {
+      const { geometry, material, parent } = part, names = Object.keys(geometry.attributes);
+      if (!still(part) || part.children.length || material.transparent || Array.isArray(material) || !part.visible || !geometry.attributes.normal || names.some((name) => !['position', 'normal', 'uv'].includes(name))) continue;
+      if (!groups.has(parent)) groups.set(parent, new Map());
+      const same = groups.get(parent); same.set(material, [...(same.get(material) || []), part]);
+    }
+    for (const [parent, same] of groups) for (const [material, parts] of same) {
+      if (parts.length < 2) continue;
+      const data = { position: [], normal: [], uv: [] }, index = [];
+      for (const part of parts) {
+        const shape = part.geometry.clone().applyMatrix4(part.matrix), count = shape.attributes.position.count, start = data.position.length / 3;
+        const order = shape.index ? [...shape.index.array] : Array.from({ length: count }, (_, i) => i);
+        if (part.matrix.determinant() < 0) for (let i = 0; i < order.length; i += 3) [order[i], order[i + 1]] = [order[i + 1], order[i]];
+        for (const i of order) index.push(start + i);
+        for (const name of ['position', 'normal']) for (const n of shape.attributes[name].array) data[name].push(n);
+        for (let i = 0; i < count; i++) data.uv.push(shape.attributes.uv ? shape.attributes.uv.getX(i) : 0, shape.attributes.uv ? shape.attributes.uv.getY(i) : 0);
+        parent.remove(part); shape.dispose();
+      }
+      const one = new THREE.BufferGeometry(); one.setIndex(index);
+      one.setAttribute('position', new THREE.Float32BufferAttribute(data.position, 3)); one.setAttribute('normal', new THREE.Float32BufferAttribute(data.normal, 3)); one.setAttribute('uv', new THREE.Float32BufferAttribute(data.uv, 2));
+      parent.add(new THREE.Mesh(one, material));
+    }
+    if (model.act) model.act(0);
+  }
+  return { SHAPES, outline, melt, build(id, createGear, size) { const group = new THREE.Group(); return { group, ...BUILD[id](group, createGear, size) }; } };
 };

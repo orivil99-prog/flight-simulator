@@ -294,11 +294,14 @@ window.createCity = function createCity(scene, materials) {
     }
   }
   // The building at this place, or undefined.
+  // land: another country is shown now instead of this city (see land.js).
+  let land = null; const away = [];
   function solidAt({ x, y, z }, margin) {
-    if (y > 200) return undefined;
+    if (land) return land.solidAt({ x, y, z }, margin);
+    if (y > 500) return undefined;
     const near = solids.get(Math.floor(x / CELL) * 10000 + Math.floor(z / CELL));
     return near && near.find((s) => {
-      if (y > s.h + margin) return false;
+      if (y > s.h + margin || y < (s.low ?? -1e9) - margin) return false;
       const dx = x - s.x, dz = z - s.z, cos = Math.cos(s.angle), sin = Math.sin(s.angle);
       const px = dx * cos - dz * sin, pz = dx * sin + dz * cos;
       if (s.shape === 'round') return Math.hypot(px, pz) < s.w / 2 + margin;
@@ -398,6 +401,9 @@ window.createCity = function createCity(scene, materials) {
     towers.push(tower);
   }
 
+  // The tall towers (see towers.js): their places are known first, so nothing else is built there.
+  const skyline = createTowers({ frameAt, STREETS, AVENUES, STREET_HALF, addSolid, add: (mesh) => add(mesh), copies, unitBox, materials, Paint, combine });
+
   // ---------- Map tiles: everything between two avenues and two main streets ----------
   const tiles = [];
   const root = new THREE.Group();
@@ -427,7 +433,7 @@ window.createCity = function createCity(scene, materials) {
       seed: seedOf(i, j, 50 + outer), east: { at: east, half: eastHalf, median: eastMedian }, south: lines[j + 1], north: lines[j], details: null
     };
     const chunk = chunkAt(x, z, outer), { paint } = chunk;
-    const tree = (tu, tv, scale) => { const [tx, tz] = warp(tu, tv); if (!inTheWay(tx, tz, 8)) tile.trees.push([tx, tz, scale]); };
+    const tree = (tu, tv, scale) => { const [tx, tz] = warp(tu, tv); if (!inTheWay(tx, tz, 8) && skyline.clear(tx, tz, 2)) tile.trees.push([tx, tz, scale]); };
 
     if (lines[j] === PARK[0]) {
       paint.rect(area.u0, area.u1, area.v0, area.v1, COLOR.grass);
@@ -489,7 +495,7 @@ window.createCity = function createCity(scene, materials) {
         for (const pu of [BEACH + 4, BEACH + 17]) if (Math.abs(p - riverLine(pu)) > RIVER_HALF + 8) tile.palms.push([pu, p, 0.85 + random() * 0.35]);
       }
     }
-    tile.buildings = tile.buildings.filter((b) => !inTheWay(b.x, b.z, b.h));
+    tile.buildings = tile.buildings.filter((b) => !inTheWay(b.x, b.z, b.h) && skyline.clear(b.x, b.z, Math.hypot(b.w, b.d) / 2));
     for (const b of tile.buildings) {
       addSolid(b);
       chunk.walls.push([b.x, 0, b.z, b.angle, b.w, b.h, b.d, b.color]);
@@ -729,7 +735,9 @@ window.createCity = function createCity(scene, materials) {
     const mall = placeBox(() => 0.5, middle - 112, middle + 112, AZRIELI[0] + 25, AZRIELI[1] - 25, 190, 300);
     hotels.push(Object.assign(mall, { h: 17, color: 0xdedbd2 }));
   }
+  for (const all of [towers, hotels]) all.splice(0, all.length, ...all.filter((b) => skyline.clear(b.x, b.z, Math.hypot(b.w, b.d) / 2)));
   for (const box of [...towers, ...hotels]) addSolid(box);
+  skyline.build(towerMaterial, plainMaterial, materials.facade('tower-round', { pitch: [1.5, 3.5], low: [0.035, 0.03], high: [0.965, 0.97], glass: 0x8fb3c6, plaster: 0, tilt: 0.045 }), mirrored);
   const boxItem = (b) => [b.x, 0, b.z, b.angle, b.w, b.h, b.d, b.color];
   for (const mesh of [add(copies(openBox, towerMaterial, towers.map(boxItem))), add(copies(openBox, hotelMaterial, hotels.map(boxItem)))]) {
     mesh.userData.shadow = Infinity;
@@ -770,7 +778,17 @@ window.createCity = function createCity(scene, materials) {
   // ---------- Every frame: show details near the camera only ----------
   let started = false;
   const waiting = []; // finished details that are shown one by one, so the game stays smooth
+  function visit(other) {
+    land = other;
+    if (other) { for (const one of root.children) if (one.visible && !one.userData.stay) { one.visible = false; away.push(one); } }
+    else for (const one of away.splice(0)) one.visible = true;
+  }
   function update(camera, screenHeight = 1080, redrawShadows = false) {
+    if (land) {
+      land.update(camera, screenHeight, redrawShadows);
+      for (const one of root.children) if (one.userData.stay) { const { center, radius } = one.geometry.boundingSphere, distance = center.distanceTo(camera.position); one.userData.distance = distance - radius * 0.5; if (redrawShadows) one.castShadow = !!one.userData.shadow && distance - radius < one.userData.shadow; }
+      return;
+    }
     // From this distance a window is smaller than a pixel.
     const plainFrom = 3.4 * 0.8 * screenHeight / (2 * Math.tan(camera.fov * Math.PI / 360));
     const { x, y, z } = camera.position;
@@ -825,7 +843,7 @@ window.createCity = function createCity(scene, materials) {
   }
 
   return {
-    update, hits, solidAt, onRiver, ground, mirrored, airport: AIRPORT,
+    visit, high: (x, z) => (land ? Math.max(0, land.high(x, z)) : 0), get land() { return land; }, update, hits, solidAt, skyline, onRiver, ground, mirrored, airport: AIRPORT,
     build: { Paint, COLOR, SURFACE, add, copies, combine, addSolid, unitBox, painted: paintedMaterial, plain: plainMaterial, randomFrom },
     coast: { MARINA, breakwaters, river: riverMesh, riverMouth: riverLine(0) },
     debug: { tiles, towers, hotels, azrieli, warp, riverLine, AVENUES, OUTER_AVENUES, STREETS, STREET_HALF, root }

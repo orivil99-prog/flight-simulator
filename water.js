@@ -101,6 +101,7 @@ window.createWater = function createWater(renderer, scene, atmosphere, materials
   const uniforms = {
     softMap: { value: softMap }, rippleMap: { value: rippleMap }, coastMap: { value: coastMap }, mirrorMap: { value: mirror.texture },
     mirrorMatrix: { value: new THREE.Matrix4() }, mirrorAmount: { value: 0 }, time: { value: 0 },
+    shoreOn: { value: 0 }, shoreMap: { value: coastMap }, shoreBox: { value: new THREE.Vector4(0, 0, 1, 1) },   // another country has its own coast (see land.js)
     wavePhase: { value: WAVES.map(() => 0) }, center: { value: new THREE.Vector2() }
   };
   const WAVE_COUNT = WAVES.length;
@@ -115,15 +116,15 @@ window.createWater = function createWater(renderer, scene, atmosphere, materials
     stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp
   }), still ? 'river' : 'sea', {
     uniforms,
-    vertexHead: `varying vec2 vGround; varying vec3 vPoint; uniform vec2 center; ${tables}`,
+    vertexHead: `varying vec2 vGround; varying vec3 vPoint; uniform vec2 center; uniform float shoreOn; uniform sampler2D shoreMap; uniform vec4 shoreBox; ${tables}`,
     vertex: still ? 'vGround = position.xz; vPoint = position;' : `
       transformed.xz += center;
-      transformed.x = min(transformed.x, 12.0);
+      if (shoreOn < 0.5) transformed.x = min(transformed.x, 12.0);
       vGround = transformed.xz;
       {
         // Waves that the mesh is too coarse to show are left out here; the shading still has them.
-        float spacing = length(position.xz) * 0.045, open = smoothstep(4.0, 90.0, -vGround.x);
-        open *= 1.0 - 0.93 * smoothstep(-275.0, -250.0, vGround.x) * step(${f(MARINA[0])}, vGround.y) * step(vGround.y, ${f(MARINA[1])});
+        float spacing = length(position.xz) * 0.045, open = smoothstep(4.0, 90.0, shoreOn > 0.5 ? -29.0 * textureLod(shoreMap, (vGround - shoreBox.xy) / shoreBox.zw, 0.0).r : -vGround.x);
+        if (shoreOn < 0.5) open *= 1.0 - 0.93 * smoothstep(-275.0, -250.0, vGround.x) * step(${f(MARINA[0])}, vGround.y) * step(vGround.y, ${f(MARINA[1])});
         for (int i = 0; i < ${WAVE_COUNT}; i++) {
           vec4 w = WAVE[i];
           float size = w.w / w.z * open * (1.0 - smoothstep(0.12, 0.3, spacing * w.z / 6.2832));
@@ -135,12 +136,12 @@ window.createWater = function createWater(renderer, scene, atmosphere, materials
       vPoint = transformed;`,
     head: `
       varying vec2 vGround; varying vec3 vPoint;
-      uniform sampler2D softMap, rippleMap, coastMap, mirrorMap; uniform mat4 mirrorMatrix; uniform float mirrorAmount; ${tables}
+      uniform sampler2D softMap, rippleMap, coastMap, mirrorMap, shoreMap; uniform float shoreOn; uniform vec4 shoreBox; uniform mat4 mirrorMatrix; uniform float mirrorAmount; ${tables}
       vec2 turned(vec2 p, vec2 a) { return vec2(p.x * a.x + p.y * a.y, -p.x * a.y + p.y * a.x); }
       vec2 turnedBack(vec2 p, vec2 a) { return vec2(p.x * a.x - p.y * a.y, p.x * a.y + p.y * a.x); }`,
     color: `
       vec2 p = vGround, dx = dFdx(p), dy = dFdy(p), slope = vec2(0.0);
-      float pixel = max(length(dx), length(dy)), offshore = -p.x;
+      float pixel = max(length(dx), length(dy)), offshore = shoreOn > 0.5 ? -29.0 * textureLod(shoreMap, (p - shoreBox.xy) / shoreBox.zw, 0.0).r : -p.x, inland = -offshore;
       float unseen = 0.0025;        // squared slopes too small to see: roughness
       float crest = 0.0, foam = 0.0, foamAt = 0.0, calm = 1.0, open = 0.0, depth = 3.0, film = 0.0;
       // Gusts of wind: large irregular areas of smoother and rougher water.
@@ -150,10 +151,12 @@ window.createWater = function createWater(renderer, scene, atmosphere, materials
       lace = clamp(0.5 + (lace - 0.5) * 2.0, 0.0, 1.0);
       ${still ? '' : `
       vec4 coast = texture2D(coastMap, (p - vec2(${f(MAP.x)}, ${f(MAP.z)})) / vec2(${f(MAP.width)}, ${f(MAP.depth)}));
+      if (shoreOn > 0.5) coast = vec4(1.0, 0.0, 0.0, 1.0);
       calm = coast.g;
       // 1 on the sandy beach, 0 at the marina quay and the river mouth.
       float beach = 1.0 - smoothstep(${f(MARINA[0] - 25)}, ${f(MARINA[0] - 5)}, p.y) * (1.0 - smoothstep(${f(MARINA[1] + 5)}, ${f(MARINA[1] + 25)}, p.y));
       beach *= smoothstep(48.0, 75.0, abs(p.y - ${f(riverMouth)}));
+      if (shoreOn > 0.5) beach = 0.45;
 
       // Rows of breaking waves roll in; each one runs up the sand and slides back.
       bool nearBeach = offshore < 125.0;
@@ -166,8 +169,8 @@ window.createWater = function createWater(renderer, scene, atmosphere, materials
       float arrival = time / 8.5 + shoreA.r * 5.0 + shoreB.r * 1.6, atSand = fract(arrival);
       float runUp = 0.6 + beach * (2.2 + 6.5 * shoreB.a) * sin(3.14159 * sqrt(atSand)) + beach * (lace - 0.5) * 1.6;
       float edge = beach > 0.0 ? mix(0.0, runUp, beach) : 0.0;
-      if (p.x > edge) discard;
-      film = smoothstep(-2.0, 0.5, p.x);
+      if (inland > edge && shoreOn < 0.5) discard;
+      film = smoothstep(-2.0, 0.5, inland);
       depth = 2.2 * (1.0 - exp(-max(offshore, 0.0) / 22.0)) + 25.0 * (1.0 - exp(-max(offshore, 0.0) / 850.0)) + max(offshore, 0.0) * 0.003;
       depth *= 0.72 + 0.56 * texture2D(softMap, p / vec2(410.0, 970.0)).r;
       depth = mix(max(depth, 0.02), 4.0, (1.0 - beach) * calm);
@@ -190,12 +193,12 @@ window.createWater = function createWater(renderer, scene, atmosphere, materials
       // Foam of the breaking rows.
       float row = offshore / 25.0 + arrival, behind = fract(row), wide = smoothstep(5.0, 16.0, abs(dx.x) + abs(dy.x));
       float broken = smoothstep(0.38, 0.62, textureLod(softMap, vec2(p.y / 190.0, floor(row) * 0.137), detail - 7.6).r);
-      float zone = beach * (1.0 - smoothstep(30.0, 80.0, offshore + 30.0 * (shoreA.a - 0.5))) * (1.0 - 0.6 * calm) * step(p.x, 0.0);
+      float zone = beach * (1.0 - smoothstep(30.0, 80.0, offshore + 30.0 * (shoreA.a - 0.5))) * (1.0 - 0.6 * calm) * step(inland, 0.0);
       float roller = smoothstep(0.0, 0.05, behind) * exp(-behind * 4.5);
       foam = zone * mix(roller * (0.45 + 0.75 * broken), 0.16, wide) * 1.25;
       slope.x += zone * (1.0 - wide) * 0.3 * (exp(-behind * 9.0) - 0.11);
-      foam = max(foam, beach * (1.0 - smoothstep(0.0, 1.3, edge - p.x)) * 0.95);                         // edge of the water on the sand
-      foam = max(foam, beach * smoothstep(-13.0, 0.0, p.x) * mix(0.62, 0.3, atSand));                    // thin foam sliding back
+      foam = max(foam, beach * (1.0 - smoothstep(0.0, 1.3, edge - inland)) * 0.95);                         // edge of the water on the sand
+      foam = max(foam, beach * smoothstep(-13.0, 0.0, inland) * mix(0.62, 0.3, atSand));                    // thin foam sliding back
       }
       // Water churning around the rocks, more on the side of the open sea.
       float rocks = coast.r * 40.0, surge = 0.5 + 0.5 * sin(time * 0.75 + p.y * 0.045 + gust * 9.0);
@@ -224,7 +227,7 @@ window.createWater = function createWater(renderer, scene, atmosphere, materials
       // Colour: light that went down to the sand and back, and light scattered by the water.
       vec3 water = ${still ? 'vec3(0.030, 0.075, 0.062)' : 'mix(vec3(0.008, 0.045, 0.125), vec3(0.018, 0.170, 0.245), exp(-depth / 6.5))'};
       vec3 through = exp(-${still ? 'vec3(1.1, 0.7, 0.9)' : 'vec3(0.62, 0.19, 0.11)'} * depth);
-      vec3 floorColor = mix(vec3(0.44, 0.45, 0.42), ${vec3(0xe6d3a3)} * vec3(0.56, 0.52, 0.47), smoothstep(-22.0, 0.0, p.x));
+      vec3 floorColor = mix(vec3(0.44, 0.45, 0.42), ${vec3(0xe6d3a3)} * vec3(0.56, 0.52, 0.47), smoothstep(-22.0, 0.0, ${still ? 'p.x' : 'inland'}));
       vec3 body = mix(water, floorColor, through);
       float surfaceRoughness = 1.0;`,
     rough: 'roughnessFactor = surfaceRoughness;',
@@ -360,14 +363,20 @@ window.createWater = function createWater(renderer, scene, atmosphere, materials
   }
 
   // How high the water is here now. The same waves as in the picture, also where the picture leaves small ones out.
+  let there = null;
+  function visit(on) {
+    there = on ? api.shore : null; uniforms.shoreOn.value = on ? 1 : 0; if (on) { uniforms.shoreMap.value = there.map; uniforms.shoreBox.value.set(there.x, there.z, there.wide, there.deep); }
+    seaBox.max.x = on ? 1e5 : 10;
+  }
   function height(x, z) {
-    if (x > -4) return 0;
+    const shore = there ? there.high(x, z) * 29 : x; if (shore > -4) return 0;
     const { center, wavePhase } = uniforms, spacing = Math.hypot(x - center.value.x, z - center.value.y) * 0.045, smooth = THREE.MathUtils.smoothstep;
-    let open = smooth(-x, 4, 90), y = 0;
-    if (z > MARINA[0] && z < MARINA[1]) open *= 1 - 0.93 * smooth(x, -275, -250);
+    let open = smooth(-shore, 4, 90), y = 0;
+    if (!there && z > MARINA[0] && z < MARINA[1]) open *= 1 - 0.93 * smooth(x, -275, -250);
     WAVES.forEach((w, i) => { y += w.height * open * (1 - smooth(spacing * w.k / 6.2832, 0.12, 0.3)) * Math.cos((w.x * x + w.z * z) * w.k - wavePhase.value[i]); });
     return y;
   }
 
-  return { update, height, sea, mirror, uniforms };
+  const api = { update, height, sea, mirror, uniforms, visit, shore: null };
+  return api;
 };

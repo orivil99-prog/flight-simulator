@@ -5,17 +5,23 @@ window.createPause = function createPause(parts) {
   const box = document.getElementById('pause'), find = (name) => box.querySelector(name);
   const mute = find('#pause-sound'), volume = find('#pause-volume'), roi = find('#pause-roi');
   const enemies = document.createElement('button'); enemies.id = 'pause-danger'; enemies.type = 'button'; roi.after(enemies); // see threat.js
-  let open = false;
+  const waves = document.createElement('button'), color = document.createElement('button'), { bosses } = parts; for (const one of [color, waves]) { one.type = 'button'; enemies.after(one); }   // see bosses.js
+  const { enemy, guard } = parts, trip = document.createElement('button'); trip.type = 'button'; trip.id = 'pause-land'; find('#pause-new').after(trip);   // to the enemy land and back (see enemy.js)
+  let open = false, sure = false;
   function draw() {
     mute.textContent = sound.muted ? tr`הסאונד כבוי (M)` : tr`הסאונד פועל (M)`;
     roi.textContent = keyboard.swapped ? tr`מקלדת לרואי: פועלת (K)` : tr`מקלדת לרואי: כבויה (K)`;
     roi.setAttribute('aria-pressed', keyboard.swapped);
     enemies.textContent = `${threat.words} (O)`; enemies.dataset.mode = threat.mode;
+    waves.hidden = !!(room && room.flying) || !bosses.save.wave; waves.textContent = sure ? bosses.TEXT.sure : `${bosses.TEXT.resume(bosses.save.wave + 1)} · ${bosses.TEXT.first}`;
+    color.hidden = !bosses.save.paints; color.textContent = bosses.TEXT.paint(bosses.TEXT.paints[bosses.save.paint]);
+    const lead = !!guard && guard.attack && guard.host;                 // with friends the host can end the attack
+    trip.hidden = !enemy.alone && !lead; trip.disabled = !enemy.on && !enemy.allowed; trip.textContent = lead ? guard.TEXT.attack.stop : enemy.on ? enemy.TEXT.defend : enemy.allowed ? enemy.TEXT.attack : enemy.TEXT.later;
     volume.value = Math.round(sound.volume * 100);
   }
   function toggle(on = !open) {
     open = on; box.hidden = !on;
-    if (on) draw(); else if (document.activeElement) document.activeElement.blur(); // or Space would press the last button
+    sure = false; if (on) draw(); else if (document.activeElement) document.activeElement.blur(); // or Space would press the last button
   }
   const again = () => { toggle(false); restart(); };
   find('#pause-go').addEventListener('click', () => toggle(false));
@@ -23,8 +29,11 @@ window.createPause = function createPause(parts) {
   const friends = find('#pause-friends');                          // only on a page with rooms (see room.js)
   const meet = () => { toggle(false); room.toggle(true); };
   if (friends && room) friends.addEventListener('click', meet);
+  trip.addEventListener('click', () => { toggle(false); if (guard && guard.attack) guard.finish(true, false); else enemy.go(!enemy.on); });
   mute.addEventListener('click', () => { sound.toggle(); draw(); });
   volume.addEventListener('input', () => { sound.volume = volume.value / 100; draw(); });
+  waves.addEventListener('click', () => { if (sure) { bosses.fromStart(); sure = false; } else sure = true; draw(); });
+  color.addEventListener('click', () => { bosses.repaint(); draw(); });
   const pick = () => { threat.choose(); draw(); };
   enemies.addEventListener('click', pick);
   roi.addEventListener('click', () => { keyboard.toggle(); draw(); });

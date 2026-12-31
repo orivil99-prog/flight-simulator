@@ -12,7 +12,7 @@ window.createHelicopter = function createHelicopter(parts) {
   // What moves: metres per second to the front, to the right and up. power: 0 = the rotor rests, 1 = it can lift.
   const state = { front: 0, side: 0, up: 0, turn: 0, heading: 0, pitch: 0, bank: 0, power: 0, taught: false };
   // A stunt: { kind, way, time, turned }. It turns the helicopter for a moment, and then it flies on as before.
-  // The attack helicopter drops flares when X is pressed without a direction (see gunship.js).
+  // A helicopter that has flares drops them when X is pressed without a direction (see gunship.js).
   let answered = false;
   let trick = null, rest = 0, held = 0, told = false, asked = 0, used = false, frontWas = 0;
   const view = new THREE.Quaternion();                              // where the camera looks: calmer than the helicopter itself
@@ -47,15 +47,16 @@ window.createHelicopter = function createHelicopter(parts) {
     }
 
     // The speed that the keys ask for. Without keys: zero, so it stops and hovers.
-    const high = plane.position.y - landing.SETTINGS.gear.rest;
+    const high = plane.position.y - landing.level - landing.SETTINGS.gear.rest;
     // fast: 0 = hovering, 1 = flying. When it flies, S dives, W climbs steeply, and the sideways keys bend its way.
     const fast = smoothstep(state.front, 12, 45);
     rest -= dt;
     // The key to the front is often held already: with X it waits a moment, maybe another direction comes.
     const fresh = keys.front && keys.front !== frontWas; frontWas = keys.front;
-    if (s.flares && keys.trick && !asked) answered = false;
+    const flares = parts.flares();
+    if (flares && keys.trick && !asked) answered = false;
     // A short press, or a long one without a direction. A direction that is held to the side means a stunt.
-    if (s.flares && asked && !answered && !used && (!keys.trick || (asked > 0.45 && !keys.front && !keys.side && !keys.turn))) { answered = true; parts.flare(); }
+    if (flares && asked && !answered && !used && (!keys.trick || (asked > 0.45 && !keys.front && !keys.side && !keys.turn))) { answered = true; parts.flare(); }
     if (!keys.trick) { asked = 0; used = false; } else { asked += dt; if (fresh) used = false; }
     if (keys.trick && !trick && rest <= 0 && engine) begin(keys.side || keys.turn ? keys : { front: used || (!fresh && asked < 0.22) ? 0 : keys.front, wait: used || asked < 0.5 }, high);
     let extraPitch = 0, extraBank = 0, circle = null;
@@ -124,7 +125,7 @@ window.createHelicopter = function createHelicopter(parts) {
       // A gentle touch only pushes it away.
       plane.position.copy(before); state.front *= -0.6; state.side *= -0.6; state.up *= -0.6;
       if (city.hits(plane.position, s.wide)) plane.position.y += dt * 2;
-    } else if (plane.position.y < landing.SETTINGS.gear.rest) {
+    } else if (plane.position.y < landing.level + landing.SETTINGS.gear.rest) {
       trick = null;
       if (over() && Math.max(Math.abs(state.pitch), Math.abs(state.bank)) > degToRad(landing.SETTINGS.landing.bank)) return TEXT.level;
       const wrong = landing.touch(before, dt);
@@ -142,22 +143,22 @@ window.createHelicopter = function createHelicopter(parts) {
   // X and a direction: which stunt?
   function begin(keys, high) {
     const kind = keys.side ? 'roll' : keys.turn ? 'spin' : keys.front > 0 ? 'flip' : keys.front < 0 ? 'loop' : '';
-    if (!kind) { if (!told && !keys.wait && !settings().flares) { told = true; landing.say(TEXT.tricks, 6); } return; }
+    if (!kind) { if (!told && !keys.wait && !parts.flares()) { told = true; landing.say(TEXT.tricks, 6); } return; }
     if (high < settings().room) { landing.say(TEXT.low, 1.5); rest = 0.5; answered = true; return; }
     used = answered = true;
     trick = { kind, way: keys.side || keys.turn, time: 0, turned: 0, speed: Math.max(state.front, 20) };
     landing.say(TEXT[kind], 1.2);
   }
-  const over = () => airport.under(plane.position.x, plane.position.z);
+  const over = () => landing.under();
 
   // The wind of the rotor: dust on the ground, spray on the sea.
   function wash(dt, strong) {
-    const high = plane.position.y, sea = plane.position.x < 0, most = settings().dust;
+    const { level } = landing, high = plane.position.y - level, sea = plane.position.x < 0 && !level, most = settings().dust;
     if (high > most || strong < 0.3) return;
     dust += dt * (sea ? 170 : 45) * strong * (1 - high / most);
     for (; dust > 1; dust--) {
       const a = Math.random() * Math.PI * 2, far = 3 + Math.random() * 5;
-      spot.set(plane.position.x + Math.cos(a) * far, 0.35, plane.position.z + Math.sin(a) * far);
+      spot.set(plane.position.x + Math.cos(a) * far, level + 0.35, plane.position.z + Math.sin(a) * far);
       push.set(Math.cos(a), 0.12 + Math.random() * 0.12, Math.sin(a)).multiplyScalar(9 + Math.random() * 7);
       explosion.puff(spot, push, sea ? 0.95 : 0.42, sea ? 0.4 : 0.34, sea ? 0.42 : 0.9);
     }

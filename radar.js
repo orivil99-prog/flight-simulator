@@ -17,6 +17,7 @@ window.createRadar = function createRadar(airport) {
   const wrap = (a) => ((a % TURN) + TURN) % TURN;
 
   let heading = 0, line = 0, started = false, seen = new Map();
+  let noise = 0;                                                    // 1 while I jam: the picture shakes (see arsenal.js)
   const me = { x: 0, y: 0, z: 0 };
   const reset = () => { seen = new Map(); line = 0; started = false; };
 
@@ -32,7 +33,7 @@ window.createRadar = function createRadar(airport) {
   const bearing = (x, z) => wrap(Math.atan2(x - me.x, me.z - z) - heading);
   const distance = (x, z) => Math.hypot(x - me.x, z - me.z);
 
-  function update(dt, position, nose, drones, fires = [], reds = null, mates = []) {
+  function update(dt, position, nose, drones, fires = [], reds = null, mates = [], station = null, ships = [], crates = [], armada = [], skyline = null, gold = [], land = null) {
     me.x = position.x; me.y = position.y; me.z = position.z;
     // Only the direction over the ground counts, so rolling and climbing change nothing.
     // Straight up or down there is no such direction: the last good one stays.
@@ -58,15 +59,15 @@ window.createRadar = function createRadar(airport) {
       spot.age += dt;
       if (spot.age > SETTINGS.sweep && !drones.includes(drone)) seen.delete(drone);
     }
-    draw(fires, reds, mates);
+    draw(fires, reds, mates, station, ships, crates, armada, skyline, gold, land);
   }
 
   // ---------- Drawing ----------
-  function draw(fires, reds, mates) {
+  function draw(fires, reds, mates, station, ships, crates, armada, skyline, gold, land) {
     const c = size / 2, R = c - 13, { range } = SETTINGS, km = (m) => String(+(m / 1000).toFixed(1));
     g.setTransform(sharp, 0, 0, sharp, 0, 0);
     g.clearRect(0, 0, size, size);
-    g.translate(c, c);
+    g.translate(c, c); if (noise) g.translate(Math.random() * 3 - 1.5, Math.random() * 3 - 1.5);
     const circle = (r) => { g.beginPath(); g.arc(0, 0, r, 0, TURN); };
 
     circle(c - 0.5); g.fillStyle = 'rgba(10, 25, 40, 0.68)'; g.fill();
@@ -83,7 +84,9 @@ window.createRadar = function createRadar(airport) {
     g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.sin(line) * R, -Math.cos(line) * R); g.stroke();
 
     // The coast is the line x = 0; here it is a straight cut through the circle.
-    if (Math.abs(me.x) < range) {
+    if (land) {                                                     // another country: its own small map (see land.js)
+      const { chart, box } = land, k = R / range; g.save(); circle(R); g.clip(); g.rotate(heading); g.drawImage(chart, (box.x - me.x) * k, (box.z - me.z) * k, box.wide * k, box.deep * k); g.restore();
+    } else if (Math.abs(me.x) < range) {
       const across = -me.x / range * R, along = Math.sqrt(R * R - across * across), cos = Math.cos(heading), sin = Math.sin(heading);
       g.strokeStyle = 'rgba(240, 214, 150, 0.7)'; g.lineWidth = 1.2; g.beginPath();
       for (const [end, go] of [[-along, 'moveTo'], [along, 'lineTo']]) g[go](across * cos + end * sin, -across * sin + end * cos);
@@ -98,7 +101,7 @@ window.createRadar = function createRadar(airport) {
     g.fillStyle = '#fff'; g.fillText(tr`צ`, -Math.sin(heading) * (R + 6), -Math.cos(heading) * (R + 6));
 
     // The airport: a small runway in its real direction, or a mark on the edge, always with the distance.
-    {
+    if (!land) {
       const a = bearing(airport.x, airport.z), d = distance(airport.x, airport.z), out = d > range, r = Math.min(d / range, 1) * R, x = Math.sin(a) * r, y = -Math.cos(a) * r;
       g.save(); g.translate(x, y); g.rotate(out ? a : -heading);
       g.fillStyle = '#7fe0ff'; g.strokeStyle = 'rgba(0, 0, 0, 0.6)'; g.lineWidth = 1; g.beginPath();
@@ -136,6 +139,7 @@ window.createRadar = function createRadar(airport) {
         const a = bearing(p.x, p.z), r = d / range * R; g.fillRect(Math.sin(a) * r - 1.25, -Math.cos(a) * r - 1.25, 2.5, 2.5);
       }
       for (const b of reds.targets) {
+        if (b.base) continue;
         const { x: u, z: v } = b.position, a = bearing(u, v), d = distance(u, v), out = d > range, r = Math.min(d / range, 1) * R, [w, l] = { raft: [2.4, 5], boat: [3.2, 7], ship: [4.6, 12] }[b.kind], k = out ? 0.7 : 1;
         g.save(); g.translate(Math.sin(a) * r, -Math.cos(a) * r); g.rotate(-b.heading - heading); g.scale(k, k);
         g.fillStyle = '#ff4a3c'; g.strokeStyle = 'rgba(255, 255, 255, 0.9)'; g.lineWidth = 1; g.globalAlpha = out ? 0.75 : 1;
@@ -152,6 +156,58 @@ window.createRadar = function createRadar(airport) {
       g.fillStyle = color; g.strokeStyle = 'rgba(0, 0, 0, 0.75)'; g.lineWidth = 1.2; g.beginPath();
       for (const [i, [x, y]] of [[0, -8], [1.6, -2], [7, 2], [7, 4], [1.6, 2.5], [1.4, 5], [3.4, 7], [-3.4, 7], [-1.4, 5], [-1.6, 2.5], [-7, 4], [-7, 2], [-1.6, -2]].entries()) g[i ? 'lineTo' : 'moveTo'](x, y);
       g.closePath(); g.stroke(); g.fill(); g.restore();
+    }
+
+    // Crates under a parachute, in the color of what is inside (see supply.js).
+    for (const { position: p, color } of crates) {
+      const a = bearing(p.x, p.z), d = distance(p.x, p.z), r = Math.min(d / range, 1) * R, k = d > range ? 0.85 : 1;
+      g.save(); g.translate(Math.sin(a) * r, -Math.cos(a) * r); g.scale(k, k); g.fillStyle = color; g.strokeStyle = '#000'; g.lineWidth = 1.2;
+      g.beginPath(); g.arc(0, -2, 6.5, Math.PI, 0); g.closePath(); g.stroke(); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1; g.beginPath(); g.moveTo(-6, -2); g.lineTo(0, 5); g.lineTo(6, -2); g.stroke(); g.fillRect(-2.5, 3, 5, 5); g.restore();
+    }
+
+    // The friendly ships: long, in cyan, in their real direction; far away a small one at the edge with the distance.
+    for (const s of ships) {
+      const { x: u, z: v } = s.position, a = bearing(u, v), d = distance(u, v), out = d > range, r = Math.min(d / range, 1) * R, k = out ? 0.75 : 1, x = Math.sin(a) * r, y = -Math.cos(a) * r;
+      g.save(); g.translate(x, y); g.rotate(-s.heading - heading); g.scale(k, k);
+      g.fillStyle = '#2ff3e0'; g.strokeStyle = 'rgba(0, 0, 0, 0.8)'; g.lineWidth = 1.2; g.beginPath();
+      g.moveTo(0, -13); g.lineTo(4, -7); g.lineTo(4, 11); g.lineTo(-4, 11); g.lineTo(-4, -7); g.closePath(); g.stroke(); g.fill();
+      g.fillStyle = '#0b2b30'; g.fillRect(1, -2, 2, 5); g.restore();
+      if (out) { const at = [x * (1 - 20 / R), y * (1 - 20 / R)]; g.font = 'bold 10px Consolas, monospace'; g.textAlign = 'center'; g.strokeStyle = 'rgba(0, 0, 0, 0.75)'; g.lineWidth = 2.5; g.fillStyle = '#9ffbf0'; g.strokeText((d / 1000).toFixed(1), ...at); g.fillText((d / 1000).toFixed(1), ...at); }
+    }
+
+    // The refuelling plane: a big plane in cyan, always seen, with the distance.
+    if (station) {
+      const { position: p, heading: to } = station, a = bearing(p.x, p.z), d = distance(p.x, p.z), out = d > range, r = Math.min(d / range, 1) * R, x = Math.sin(a) * r, y = -Math.cos(a) * r, s = out ? 0.8 : 1;
+      g.save(); g.translate(x, y); g.rotate(to - heading); g.scale(s, s);
+      g.fillStyle = '#2ff3e0'; g.strokeStyle = 'rgba(0, 0, 0, 0.8)'; g.lineWidth = 1.2; g.beginPath();
+      for (const [i, [u, v]] of [[0, -9], [1.8, -3], [9.5, 2], [9.5, 4], [1.8, 2.5], [1.5, 6], [4, 8.5], [-4, 8.5], [-1.5, 6], [-1.8, 2.5], [-9.5, 4], [-9.5, 2], [-1.8, -3]].entries()) g[i ? 'lineTo' : 'moveTo'](u, v);
+      g.closePath(); g.stroke(); g.fill(); g.restore();
+      const k = Math.max(0, 1 - (out ? 20 : 17) / Math.max(r, 1)), at = r > 30 ? [x * k, y * k] : [x, y + 16];
+      g.font = 'bold 10px Consolas, monospace'; g.textAlign = 'center'; g.strokeStyle = 'rgba(0, 0, 0, 0.75)'; g.lineWidth = 2.5; g.fillStyle = '#9ffbf0';
+      g.strokeText((d / 1000).toFixed(1), ...at); g.fillText((d / 1000).toFixed(1), ...at);
+    }
+
+    // The big enemies: the same shapes in red with a white edge, much bigger than a hunter (see armada.js).
+    for (const { kind, position: p, heading: to } of armada) {
+      const a = bearing(p.x, p.z), d = distance(p.x, p.z), out = d > range, r = Math.min(d / range, 1) * R, x = Math.sin(a) * r, y = -Math.cos(a) * r, s = out ? 0.8 : 1.1;
+      g.save(); g.translate(x, y); g.rotate(kind === 'ship' ? -to - heading : to - heading); g.scale(s, s); g.fillStyle = '#ff2f1f'; g.strokeStyle = '#fff'; g.lineWidth = 1.6; g.beginPath();
+      if (kind === 'ship') { g.moveTo(0, -14); g.lineTo(4.5, -6); g.lineTo(4.5, 11); g.lineTo(-4.5, 11); g.lineTo(-4.5, -6); }
+      else for (const [i, [u, v]] of [[0, -9], [1.8, -3], [9.5, 2], [9.5, 4], [1.8, 2.5], [1.5, 6], [4, 8.5], [-4, 8.5], [-1.5, 6], [-1.8, 2.5], [-9.5, 4], [-9.5, 2], [-1.8, -3]].entries()) g[i ? 'lineTo' : 'moveTo'](u, v);
+      g.closePath(); g.stroke(); g.fill(); g.restore();
+      if (out) { const at = [x * (1 - 20 / R), y * (1 - 20 / R)]; g.font = 'bold 10px Consolas, monospace'; g.textAlign = 'center'; g.strokeStyle = 'rgba(0, 0, 0, 0.75)'; g.lineWidth = 2.5; g.fillStyle = '#ffb3a8'; g.strokeText((d / 1000).toFixed(1), ...at); g.fillText((d / 1000).toFixed(1), ...at); }
+    }
+
+    // The tall towers: small grey squares, and a warning when one is straight ahead (see towers.js).
+    if (skyline) {
+      g.fillStyle = 'rgba(225, 232, 238, 0.6)';
+      for (const t of skyline.list) { const a = bearing(t.x, t.z), d = distance(t.x, t.z); if (d < range) g.fillRect(Math.sin(a) * d / range * R - 1.5, -Math.cos(a) * d / range * R - 1.5, 3, 3); }
+      if (skyline.ahead) { g.save(); g.direction = language.dir; g.font = 'bold 14px Arial, sans-serif'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = 'rgba(60, 0, 0, 0.9)'; g.fillStyle = '#ffd84a'; g.strokeText(skyline.TEXT.ahead, 0, -R * 0.55); g.fillText(skyline.TEXT.ahead, 0, -R * 0.55); g.beginPath(); g.arc(0, 0, R, -Math.PI / 2 - 0.35, -Math.PI / 2 + 0.35); g.lineWidth = 6; g.strokeStyle = '#ff4a2a'; g.stroke(); g.restore(); }
+    }
+
+    // The targets of the missions: golden diamonds (see missions.js).
+    for (const one of gold) {
+      const a = bearing(one.position.x, one.position.z), d = distance(one.position.x, one.position.z), r = Math.min(d / range, 1) * R, x = Math.sin(a) * r, y = -Math.cos(a) * r, s = (d > range ? 4.5 : 6) * (one.boss ? 1.7 : 1);
+      g.beginPath(); g.moveTo(x, y - s); g.lineTo(x + s, y); g.lineTo(x, y + s); g.lineTo(x - s, y); g.closePath(); g.lineWidth = 2; g.strokeStyle = one.friend ? '#2ff3e0' : 'rgba(60, 30, 0, 0.9)'; g.fillStyle = one.boss ? '#ff2a4d' : '#ffd21a'; g.stroke(); g.fill();
     }
 
     const written = []; // drones that fly together share one number
@@ -185,7 +241,12 @@ window.createRadar = function createRadar(airport) {
 
     g.fillStyle = '#ffd21a'; g.strokeStyle = 'rgba(0, 0, 0, 0.6)'; g.lineWidth = 1;   // my plane
     g.beginPath(); g.moveTo(0, -7); g.lineTo(5, 6); g.lineTo(0, 3); g.lineTo(-5, 6); g.closePath(); g.fill(); g.stroke();
+    if (noise) {
+      const t = performance.now();
+      for (let i = 0; i < 9; i++) { const y = (Math.random() * 2 - 1) * R, w = Math.sqrt(R * R - y * y); g.fillStyle = `rgba(90, 180, 255, ${(0.1 + Math.random() * 0.3).toFixed(2)})`; g.fillRect(-w, y, w * 2, 1 + Math.random() * 3); }
+      g.strokeStyle = `rgba(110, 200, 255, ${(1 - t / 700 % 1).toFixed(2)})`; g.lineWidth = 2; circle(R * (t / 700 % 1)); g.stroke();
+    }
   }
 
-  return { SETTINGS, reset, update, get spots() { return [...seen.entries()].map(([drone, spot]) => ({ drone, ...spot, bearing: bearing(spot.x, spot.z), distance: distance(spot.x, spot.z) })); }, get heading() { return heading; } };
+  return { SETTINGS, reset, update, get noise() { return noise; }, set noise(n) { noise = n; }, get spots() { return [...seen.entries()].map(([drone, spot]) => ({ drone, ...spot, bearing: bearing(spot.x, spot.z), distance: distance(spot.x, spot.z) })); }, get heading() { return heading; } };
 };

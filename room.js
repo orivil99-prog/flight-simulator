@@ -84,15 +84,18 @@ window.createRoom = function createRoom(parts) {
     if (!stay) remember();
     warn(why); draw();
   }
-  // The host chooses the game: a dogfight, or defending the city together.
-  const GAMES = { duel: [tr`קרב אוויר`, tr`כל אחד לעצמו: ראשון ל־10 הפלות, או מי שמוביל אחרי 8 דקות`, tr`להתחיל קרב`, tr`קרב נוסף`], guard: [tr`הגנה משותפת`, tr`קבוצה אחת נגד האדומים: לעצור 5 גלים של סירות וכטב"מים, לפני ש־40 נכנסים לעיר. כטב"ם שמגיע נחשב כמו 3`, tr`להתחיל להגן`, tr`להגן שוב`] };
+  // The host chooses the game: a dogfight, defending the city together, or attacking the enemy land together.
+  const GAMES = { duel: [tr`קרב אוויר`, tr`כל אחד לעצמו: ראשון ל־10 הפלות, או מי שמוביל אחרי 8 דקות`, tr`להתחיל קרב`, tr`קרב נוסף`], guard: [tr`הגנה משותפת`, tr`קבוצה אחת נגד האדומים: לעצור 5 גלים של סירות וכטב"מים, לפני ש־40 נכנסים לעיר. כטב"ם שמגיע נחשב כמו 3`, tr`להתחיל להגן`, tr`להגן שוב`],
+    attack: [tr`תקיפה משותפת`, tr`קבוצה אחת נגד ארץ האויב: ממריאים מהמשחתת ומשמידים יחד את היעדים שפתוחים אצל מי שפתח את החדר`, tr`להתחיל תקיפה`, tr`לתקוף שוב`] };
   function choose(wanted, mine = true) {
     if (!Object.hasOwn(GAMES, wanted) || wanted === game || state === 'flying' || (mine && host !== id)) return;
+    if (mine && parts.locked?.(wanted)) { warn(parts.locked(wanted)); return; } if (mine) warn('');
     battle().forget(); game = wanted; battle().forget(); over = 0;
     if (mine) beat(); draw();
   }
   function start() {
     if (state !== 'lobby' || host !== id || !net.ready) return;
+    if (parts.locked?.(game)) { warn(parts.locked(game)); return; }
     const news = { i: ids(), g: game, y: term, r: Math.floor(Date.now() / 1000), l: battle().SETTINGS.minutes * 60 };
     net.send('start', news); take(news);
   }

@@ -283,7 +283,7 @@ window.createRedsView = function createRedsView(parts) {
     crowd.forEach((mesh, i) => { mesh.count = n[i]; mesh.instanceMatrix.needsUpdate = mesh.pose.needsUpdate = mesh.instanceColor.needsUpdate = true; });
     shades.count = dark; shades.instanceMatrix.needsUpdate = true;
 
-    const words = state.running ? TEXT.box(state) : TEXT.soon({ ...state, wait: Math.max(0, state.wait) });
+    const words = reds.held ? '' : state.running ? TEXT.box(state) : TEXT.soon({ ...state, wait: Math.max(0, state.wait) });
     if (words !== written) { written = words; panel.innerHTML = words; panel.hidden = !words; }
   }
   const flat = Math.hypot(sun.x, sun.z), shadeOut = 1 / flat, shadeLong = Math.min(2.2, 0.9 * flat / sun.y);
@@ -300,7 +300,7 @@ window.createRedsView = function createRedsView(parts) {
   function mark(camera, hidden) {
     const things = [];
     if (!hidden) {
-      for (const b of reds.targets) things.push({ at: vector(b.position.x, reds.SETTINGS.kinds[b.kind].high + 4, b.position.z), name: TEXT.short[b.kind] });
+      for (const b of reds.targets) if (!b.base) things.push({ at: vector(b.position.x, reds.SETTINGS.kinds[b.kind].high + 4, b.position.z), name: TEXT.short[b.kind] });
       const groups = new Map();
       for (const d of others()) things.push({ at: vector(d.position.x, d.position.y + 8, d.position.z), name: d.hunter ? tr`צייד` : tr`כטב"ם` });
       for (const p of reds.people) {

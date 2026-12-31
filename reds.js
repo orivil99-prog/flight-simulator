@@ -92,7 +92,7 @@ window.createReds = function createReds(parts) {
   function planOf(n) {
     const big = Math.min(4, Math.floor(n / 2)), small = Math.min(5, 2 + Math.floor((n - 1) / 2)), list = [];
     for (let i = 0; i < Math.max(big, small); i++) { if (i < small) list.push('raft'); if (i < big) list.push('boat'); }
-    return { list, ship: n % 3 === 0, speed: Math.min(SETTINGS.faster[1], 1 + SETTINGS.faster[0] * (n - 1)), sides: n >= 4 ? 2 : 1 };
+    return { list, ship: n % (parts.fewer?.() ? 6 : 3) === 0, speed: Math.min(SETTINGS.faster[1], 1 + SETTINGS.faster[0] * (n - 1)), sides: n >= 4 ? 2 : 1 };
   }
   function begin(at) {
     wave++; running = true; waveThrough = waveDown = 0; plan = planOf(wave + extra);
@@ -210,10 +210,14 @@ window.createReds = function createReds(parts) {
     } else if (p.state === 'hit' && p.time > 3.2) p.gone = true;
     p.chest.position.copy(p.position).setY(p.position.y + 1.2);
   }
+  let held = false;                                                  // a boss is here, or I am in the enemy land: no waves (see bosses.js)
+  function hold(on) { held = on; if (on && role !== 'guest') { for (const b of boats) b.gone = true; for (const p of people) p.gone = true; boats = []; people = []; running = false; } }
+  // Go on from a wave that I reached before.
+  function jump(n) { wave = n; running = false; boats = []; people = []; waveThrough = waveDown = 0; plan = planOf(n + 1); }
   function update(dt) {
     if (dt <= 0) return;
     if (role === 'guest') { follow(dt); return; }
-    if (!running && (wait -= dt) <= 0 && zones.length) begin();
+    if (!running && !held && (wait -= dt) <= 0 && zones.length) begin();
     for (const b of [...boats]) moveBoat(b, dt);
     for (const p of people) movePerson(p, dt);
     boats = boats.filter((b) => !b.gone); people = people.filter((p) => !p.gone);
@@ -235,6 +239,7 @@ window.createReds = function createReds(parts) {
     tell('down', { person: p, prize: SETTINGS.person.prize });
   }
   function harm(b, amount, place) {
+    if (b.base) { b.hit = place; more.harm(b, amount); return; }
     if (!alive(b)) return;
     b.health -= amount;
     tell('damage', { boat: b, place, amount });
@@ -248,11 +253,14 @@ window.createReds = function createReds(parts) {
     tell('sunk', { boat: b, prize: SETTINGS.kinds[b.kind].prize });
   }
   // Does the way from one place to another go through a boat (made larger by margin)? The part of the way until it, or null.
+  const sides = [], owner = (id) => sides[Math.floor(id / 1000000) - 2];  // who looks after the parts with these numbers
+  const more = { solids: () => sides.flatMap((one) => one.solids()), get targets() { return sides.flatMap((one) => one.targets); }, harm: (b, amount) => (b.side || sides[0]).harm(b, amount), claims: () => Object.assign({}, ...sides.map((one) => one.claims())) };                                                   // the big enemies (see armada.js): they have a box of their own
   function through3(b, from, to, margin) {
-    const K = SETTINGS.kinds[b.kind], cos = Math.cos(b.heading), sin = Math.sin(b.heading), local = (p) => {
+    if (b.through) return b.through(from, to, margin);
+    const K = b.box || SETTINGS.kinds[b.kind], cos = Math.cos(b.heading), sin = Math.sin(b.heading), local = (p) => {
       const x = p.x - b.position.x, z = p.z - b.position.z; return [x * cos - z * sin, p.y, x * sin + z * cos];
     };
-    const a = local(from), c = local(to), low = [-K.wide / 2 - margin, -2 - margin, -K.long / 2 - margin], high = [K.wide / 2 + margin, K.high + margin, K.long / 2 + margin];
+    const a = local(from), c = local(to), low = [-K.wide / 2 - margin, (K.low ?? -2) - margin, -K.long / 2 - margin], high = [K.wide / 2 + margin, K.high + margin, K.long / 2 + margin];
     let enter = 0, leave = 1;
     for (let i = 0; i < 3; i++) {
       const d = c[i] - a[i];
@@ -265,7 +273,7 @@ window.createReds = function createReds(parts) {
   }
   function boatOn(from, to, margin, all = false) {
     let found = null, best = Infinity;
-    for (const b of boats) { if (!all && !alive(b)) continue; const t = through3(b, from, to, margin); if (t !== null && t < best) { best = t; found = b; } }
+    for (const b of [...boats, ...more.solids()]) { if (!all && !b.base && !alive(b)) continue; const t = through3(b, from, to, margin); if (t !== null && t < best) { best = t; found = b; } }
     return found && { boat: found, t: best, place: vector().lerpVectors(from, to, best) };
   }
   const standing = (p) => (p.state === 'run' || p.state === 'jump') && !p.leaving;
@@ -296,10 +304,11 @@ window.createReds = function createReds(parts) {
     if (found) harm(found.boat, power, found.place);
     return found;
   }
-  function blast(place, power = SETTINGS.missile, reach = SETTINGS.blast) {
+  // margin: metres around a boat that still count. ship: how much of it a warship feels.
+  function blast(place, power = SETTINGS.missile, reach = SETTINGS.blast, margin = 5, ship = 1) {
     ground(place, reach);
-    const found = boatOn(place, place, 5);
-    if (found) harm(found.boat, power, found.place);
+    const found = boatOn(place, place, margin);
+    if (found) harm(found.boat, power * (found.boat.kind === 'ship' ? ship : 1), found.place);
   }
 
   // ---------- Starting ----------
@@ -422,25 +431,25 @@ window.createReds = function createReds(parts) {
     }
     for (const p of people) p.speed = any(...SETTINGS.person.speed) * Math.sqrt(plan.speed);
   }
-  const claims = () => ({ b: Object.fromEntries([...harmed].map(([id, sum]) => [id, r(sum * 100) / 100])), p: [...claimed] });
+  const claims = () => ({ b: { ...Object.fromEntries([...harmed].map(([id, sum]) => [id, r(sum * 100) / 100])), ...more.claims() }, p: [...claimed] });
   // What a guest hit, at the host.
-  function struck(id, amount, who) { const b = boats.find((one) => one.id === id); if (b) { by = who; harm(b, amount, b.position.clone()); by = ''; } }
+  function struck(id, amount, who) { if (id >= 2000000) { owner(id)?.struck(id, amount, who); return; } const b = boats.find((one) => one.id === id); if (b) { by = who; harm(b, amount, b.position.clone()); by = ''; } }
   function stopped(id, who) { const p = people.find((one) => one.id === id); if (p && standing(p)) { by = who; fall(p); by = ''; } }
   clear();
 
   return {
-    SETTINGS, SEATS, zones, mapOf, update, clear, begin, launch, harm, share, pack, unpack, claims, struck, stopped, bullet, ground, missile, blast,
+    hold, jump, get held() { return held; }, SETTINGS, SEATS, zones, mapOf, update, clear, begin, launch, harm, share, pack, unpack, claims, struck, stopped, bullet, ground, missile, blast,
     // A new flight: the attack goes on, but a new wave gives time to take off.
     restart() { if (wave) wait = Math.max(wait, SETTINGS.again); },
     hits: (from, to, margin = 1) => boatOn(from, to, margin, true),
     news() { const list = events; events = []; return list; },
     get boats() { return boats; }, get people() { return people; },
-    get targets() { return boats.filter(alive); },                    // for the crosshair, the missiles and the radar
-    get aims() { return [...boats.filter(alive), ...people.filter(standing).map((p) => p.chest)]; }, // for the gun
+    get targets() { return [...boats.filter(alive), ...more.targets]; },                    // for the crosshair, the missiles and the radar
+    get aims() { return [...boats.filter(alive), ...more.targets, ...people.filter(standing).map((p) => p.chest)]; }, // for the gun
     get state() { return { wave, wait, running, through, down, waveThrough, waveDown, left: people.filter((p) => p.state !== 'hit' && !p.counted).length }; },
-    set wait(seconds) { wait = seconds; },
+    get wait() { return wait; }, set wait(seconds) { wait = seconds; },
     set watch(heard) { watcher.heard = heard; }, set busy(ask) { watcher.busy = ask; },
     enter(many) { through += many; waveThrough += many; },            // others who got into the city
-    get role() { return role; }
+    get role() { return role; }, sides
   };
 };

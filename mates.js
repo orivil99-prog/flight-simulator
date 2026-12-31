@@ -30,40 +30,9 @@ window.createMates = function createMates(parts) {
     cone.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   }
   let glass = 0;
-  // A plane has about a hundred small parts. Those that never move and share a material become one, so drawing is quicker.
-  function melt(model) {
-    const meshes = [], places = new Map();
-    model.group.traverse((part) => { if (part.isMesh) meshes.push(part); });
-    const still = (part) => { part.updateMatrix(); const old = places.get(part); places.set(part, part.matrix.clone()); return !old || old.equals(part.matrix); };
-    meshes.forEach(still);
-    model.gear.pose(0.4, 0.1, 0.3, 0.2); if (model.spin) model.spin(0.05, 40);
-    const groups = new Map();
-    for (const part of meshes) {
-      const { geometry, material, parent } = part, names = Object.keys(geometry.attributes);
-      if (!still(part) || part.children.length || material.transparent || Array.isArray(material) || !part.visible || !geometry.attributes.normal || names.some((name) => !['position', 'normal', 'uv'].includes(name))) continue;
-      if (!groups.has(parent)) groups.set(parent, new Map());
-      const same = groups.get(parent); same.set(material, [...(same.get(material) || []), part]);
-    }
-    for (const [parent, same] of groups) for (const [material, parts] of same) {
-      if (parts.length < 2) continue;
-      const data = { position: [], normal: [], uv: [] }, index = [];
-      for (const part of parts) {
-        const shape = part.geometry.clone().applyMatrix4(part.matrix), count = shape.attributes.position.count, start = data.position.length / 3;
-        const order = shape.index ? [...shape.index.array] : Array.from({ length: count }, (_, i) => i);
-        if (part.matrix.determinant() < 0) for (let i = 0; i < order.length; i += 3) [order[i], order[i + 1]] = [order[i + 1], order[i]];
-        for (const i of order) index.push(start + i);
-        for (const name of ['position', 'normal']) for (const n of shape.attributes[name].array) data[name].push(n);
-        for (let i = 0; i < count; i++) data.uv.push(shape.attributes.uv ? shape.attributes.uv.getX(i) : 0, shape.attributes.uv ? shape.attributes.uv.getY(i) : 0);
-        parent.remove(part); shape.dispose();
-      }
-      const one = new THREE.BufferGeometry(); one.setIndex(index);
-      one.setAttribute('position', new THREE.Float32BufferAttribute(data.position, 3)); one.setAttribute('normal', new THREE.Float32BufferAttribute(data.normal, 3)); one.setAttribute('uv', new THREE.Float32BufferAttribute(data.uv, 2));
-      parent.add(new THREE.Mesh(one, material));
-    }
-  }
   const build = (type) => (models.get(type) || []).pop() || make(type);
   function make(type) {
-    const model = hangar.twin(type); melt(model);
+    const model = hangar.twin(type); hangar.melt(model);
     const far = new Map(), swaps = [], group = new THREE.Group();
     model.group.traverse((part) => {
       if (!part.material) return;
@@ -137,7 +106,7 @@ window.createMates = function createMates(parts) {
     mate.bend.crossVectors(mate.axis, news.speed).multiplyScalar(mate.spin);   // how his way bends, for aiming at him
     mate.news = news;
     mate.extra = Array.isArray(d.j) && d.j.length === 4 && d.j.every((n) => Number.isFinite(n) && Math.abs(n) < 1e6) ? d.j : null;   // the gun of the attack helicopter (see gunship.js)
-    parts.threat.heard(d, mate);
+    parts.threat.heard(d, mate); parts.refuel.heard(d, mate, now); parts.supply.heard(d, mate);
     wear(mate, Object.hasOwn(PLANES, d.m) ? d.m : 'jet');
     if (d.c && !mate.crashed && !mate.fresh) explosion.burst(news.position, vector().copy(news.speed).multiplyScalar(0.1), null);
     if (!d.c && mate.crashed) mate.fresh = true;                    // he starts again: at once in the new place
@@ -167,6 +136,7 @@ window.createMates = function createMates(parts) {
         const k = 1 - Math.exp(-SETTINGS.soft * dt);
         mate.position.lerp(wish, k); mate.quaternion.slerp(look, 1 - Math.exp(-14 * dt));
       }
+      parts.refuel.seat(mate);                                       // drinking from a hose: exactly at its end
       if (mate.position.y < 0.5) mate.position.y = 0.5;
       group.position.copy(mate.position); group.quaternion.copy(mate.quaternion);
       group.visible = !mate.crashed;
@@ -175,6 +145,7 @@ window.createMates = function createMates(parts) {
       // Wheels, propellers and flames.
       mate.gear = clamp(mate.gear + Math.sign(news.gear - mate.gear) * dt / 1.5, 0, 1);
       model.gear.pose(mate.gear, 0, news.ground && moving ? news.speed.length() * dt : 0, 0);
+      mate.doors = Math.max(0, (mate.doors || 0) - dt); mate.look.moved = hangar.pose(model, spec, mate.speed.length(), mate.doors, mate.look.moved || 0, dt);
       if (model.spin) model.spin(dt, news.engine || !news.ground ? 16 + 60 * news.engine : 0);
       mate.turbo = damp(mate.turbo, news.turbo, 8, dt);
       const { rainbow } = PLANES[mate.look.type];
@@ -220,7 +191,7 @@ window.createMates = function createMates(parts) {
     const { position: p, quaternion: q } = plane, v = waiting ? [0, 0, 0] : speed.toArray();
     net.send('p', {
       T: Math.round(sentAt), a: p.toArray().map((n) => round(n, 100)), q: q.toArray().map((n) => round(n, 10000)), v: v.map((n) => round(n, 10)), m: hangar.id,
-      g: landing.gear > 0.5 ? 1 : 0, t: round(turbo.strength, 10), e: round(flight.throttle, 10), o: landing.grounded ? 1 : 0, c: flight.crashed ? 1 : 0, w: waiting ? 1 : 0, ...parts.gunship.news(), ...parts.threat.news(), ...duel().news()
+      g: landing.gear > 0.5 ? 1 : 0, t: round(turbo.strength, 10), e: round(flight.throttle, 10), o: landing.grounded ? 1 : 0, c: flight.crashed ? 1 : 0, w: waiting ? 1 : 0, ...parts.gunship.news(), ...parts.threat.news(), ...parts.refuel.news(), ...parts.supply.news(), ...duel().news()
     });
   }
   // After my plane has moved.

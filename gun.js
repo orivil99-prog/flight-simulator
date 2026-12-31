@@ -1,7 +1,7 @@
 // The machine gun: hold Q. For close range. Bullets take time to arrive, and walls stop them.
 window.createGun = function createGun(plane, parts) {
   'use strict';
-  const { drones, reds, explosion, hits, missiles, foes } = parts;           // foes: friends in a dogfight (see duel.js)
+  const { crates, drones, reds, explosion, hits, missiles, foes } = parts;           // foes: friends in a dogfight (see duel.js)
 
   // ---------- All settings ----------
   const SETTINGS = {
@@ -15,6 +15,7 @@ window.createGun = function createGun(plane, parts) {
     help: 2.8,             // degrees: aiming this near the right place, the bullets fly to it
     spread: 0.12,          // degrees
     meet: 700,             // the two streams meet this far ahead, metres
+    near: 22,              // the best gun: metres around the target that a bullet reaches
     low: 100,              // a warning when this many are left
     from: [1.5, -0.12, -1.5] // the right gun; the left one is opposite (another place in every plane, see hangar.js)
   };
@@ -51,7 +52,7 @@ window.createGun = function createGun(plane, parts) {
   function direction(speed) {
     let best = 1;                                                  // of the help that this target gets; hunters get more (see threat.js)
     spot.copy(forward).multiplyScalar(SETTINGS.meet).add(plane.position);
-    for (const { position, velocity, bend, help = SETTINGS.help } of [...drones.list, ...reds.aims, ...foes.list]) {
+    for (const { position, velocity, bend, help = SETTINGS.help } of [...drones.list, ...reds.aims, ...foes.list, ...crates.aims()]) {
       if (position.distanceTo(plane.position) > SETTINGS.range * 0.95) continue;
       let wait = 0;
       for (let i = 0; i < 3; i++) { aim.copy(position).addScaledVector(velocity, wait); if (bend) aim.addScaledVector(bend, wait * wait / 2); wait = aim.distanceTo(place) / speed; }
@@ -68,6 +69,15 @@ window.createGun = function createGun(plane, parts) {
   // A bullet of a friend: only a picture. His own browser decides what it hits.
   function showBullet(position, way, speed, magic = false) { if (flying.length < DRAWN) flying.push({ position: position.clone(), way: way.clone(), speed, far: 0, show: true, magic, hue: flying.length % 2 }); }
 
+  // The best gun: a bullet bursts next to its target, and those who fly beside it feel it too.
+  function splash(drone, b, down) {
+    explosion.puff(drone.position, push.copy(drone.velocity), 0.45, 0.7, 1.3); if (shots % 4 === 0) explosion.burst(now, push.copy(drone.velocity), 'rocket');
+    for (const one of [...drones.list]) {
+      if (one === drone || one.position.distanceTo(drone.position) > SETTINGS.near) continue;
+      one.hurt = (one.hurt || 0) + b.power / 2;
+      if (one.hurt >= (one.bullets || SETTINGS.health)) { drones.remove(one); down.push(one); explosion.burst(one.position, push.copy(one.velocity), true); }
+    }
+  }
   // held = the key is down and the plane flies. Returns the drones that fell in this frame.
   function update(dt, held, planeSpeed) {
     const down = [], mine = flying.reduce((sum, b) => sum + (b.show ? 0 : 1), 0);
@@ -79,7 +89,7 @@ window.createGun = function createGun(plane, parts) {
       const speed = SETTINGS.speed + planeSpeed, { turret } = SETTINGS;                  // turret: the gun turns by itself (see gunship.js)
       if (turret) turret.way(turret.mouth(place), aim);
       else { place.set((side * 2 - 1) * SETTINGS.from[0], SETTINGS.from[1], SETTINGS.from[2]).applyQuaternion(plane.quaternion).add(plane.position); direction(speed); }
-      flying.push({ position: place.clone(), way: aim.clone(), speed, far: 0, power: SETTINGS.power || 1, magic: SETTINGS.magic, hue: shots % 2 });
+      flying.push({ position: place.clone(), way: aim.clone(), speed, far: 0, power: SETTINGS.power || 1, foe: SETTINGS.foe, blast: SETTINGS.blast, reach: SETTINGS.reach, magic: SETTINGS.magic, hue: shots % 2 });
       wait += 1 / SETTINGS.rate;
     }
     struck -= dt; lit -= dt;
@@ -87,17 +97,18 @@ window.createGun = function createGun(plane, parts) {
     for (const b of flying) {
       const long = b.speed * dt;
       now.copy(b.position).addScaledVector(b.way, long);
-      const drone = b.show ? null : drones.near(b.position, now, SETTINGS.touch), foe = b.show || drone ? null : foes.near(b.position, now, SETTINGS.touch);
+      const drone = b.show ? null : drones.near(b.position, now, SETTINGS.touch + (b.blast ? 4 : 0)), foe = b.show || drone ? null : foes.near(b.position, now, SETTINGS.touch);
       if (foe && !wall(b.position, foe.position)) {
-        b.gone = true; struck = 0.12; for (let i = 0; i < b.power; i++) foes.struck(foe, false);
+        b.gone = true; struck = 0.12; for (let i = 0; i < (b.foe || b.power); i++) foes.struck(foe, false);
         explosion.chip(foe.position, push.copy(foe.velocity), true);
       } else if (drone) {
         b.gone = true; struck = 0.12;
-        drone.hurt = (drone.hurt || 0) + b.power;
+        drone.hurt = (drone.hurt || 0) + b.power; if (b.blast) splash(drone, b, down);
         if (drone.hurt >= (drone.bullets || SETTINGS.health)) {
           drones.remove(drone); down.push(drone);
           explosion.burst(drone.position, push.copy(drone.velocity).addScaledVector(b.way, 12), true); if (b.magic) missiles.drawing.confetti?.(drone.position, drone.velocity);
         } else explosion.chip(drone.position, push.copy(drone.velocity), true);
+      } else if (!b.show && crates.bullet(b.position, now, b.power)) { b.gone = true; struck = 0.12; // a crate or its parachute (see supply.js)
       } else {
         const pieces = Math.ceil(long / 7);
         step.subVectors(now, b.position).divideScalar(pieces); spot.copy(b.position);
@@ -108,7 +119,7 @@ window.createGun = function createGun(plane, parts) {
         const red = b.show ? null : reds.bullet(b.position, spot, b.power);                       // a boat or a person on the way (see reds.js)
         if (red) { b.gone = true; struck = 0.12; explosion.chip(red.place, push.set(0, 3, 0), !!red.boat); }
         else if (b.gone) {
-          if (!b.show && spot.y < 0.2 && reds.ground(spot, b.power > 1 ? 5.5 : undefined)) struck = 0.12;
+          if (!b.show && spot.y < 0.2 && reds.ground(spot, b.blast ? Math.max(8, b.reach || 0) : b.reach || (b.power > 2 ? 5.5 : undefined))) struck = 0.12;
           spot.sub(step); spot.y = Math.max(spot.y, 0.4); explosion.chip(spot, push.set(0, 5, 0), false);
         }
       }

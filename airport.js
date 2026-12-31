@@ -120,10 +120,11 @@ window.createAirport = function createAirport(scene, materials, city) {
   const RUNWAY = [X - HALF - 3, X + HALF + 3, NORTH, SOUTH];
   const PAVED = [[TAXI.x - TAXI.half, TAXI.x + TAXI.half, WAYS[0] - 9, WAYS[2] + 9], [TAXI.x, APRON[1], APRON[2], APRON[3]], ...WAYS.map((z) => [X, TAXI.x, z - 11, z + 11])];
   function under(x, z) {
+    if (city.land) return '';                                     // far away, in the enemy land
     if (inside(x, z, RUNWAY)) return 'runway';
     if (PAVED.some((area) => inside(x, z, area, 1))) return 'paved';
     return inside(x, z, field) ? 'grass' : '';
   }
 
-  return { SETTINGS, update, under, x: X, z: (NORTH + SOUTH) / 2, north: NORTH, south: SOUTH };
+  return { SETTINGS, update, under, get closed() { return !!city.land; }, guides, x: X, z: (NORTH + SOUTH) / 2, north: NORTH, south: SOUTH };
 };

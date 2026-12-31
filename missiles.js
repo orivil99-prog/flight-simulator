@@ -2,7 +2,7 @@
 // They reload by themselves from the stock on the plane. The stock is filled only at the airport.
 window.createMissiles = function createMissiles(scene, plane, parts) {
   'use strict';
-  const { drones, reds, explosion, speed, solidAt, burn, foes } = parts;       // burn: a missile reached a building (see fires.js)
+  const { crates, drones, reds, explosion, speed, solidAt, burn, foes } = parts;       // burn: a missile reached a building (see fires.js)
 
   // ---------- All settings ----------
   const SETTINGS = {
@@ -52,7 +52,7 @@ window.createMissiles = function createMissiles(scene, plane, parts) {
 
   // ---------- Smoke and flame: soft cards, stretched along the flight ----------
   // Each puff is written once; the graphics card lets it grow and fade.
-  function cards(count, fragment, blendDst) {
+  function cards(count, fragment, blendDst, life = SETTINGS.smoke) {
     const geometry = new THREE.InstancedBufferGeometry(), data = {};
     geometry.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
     geometry.setIndex([0, 1, 2, 0, 2, 3]);
@@ -62,7 +62,7 @@ window.createMissiles = function createMissiles(scene, plane, parts) {
     geometry.instanceCount = count;
     const material = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst,
-      uniforms: { time, noise: { value: explosion.noise }, life: { value: SETTINGS.smoke }, worldDepth: speed.uniforms.depth, worldSize: speed.uniforms.screen, near: speed.uniforms.near, far: speed.uniforms.far },
+      uniforms: { time, noise: { value: explosion.noise }, life: { value: life }, worldDepth: speed.uniforms.depth, worldSize: speed.uniforms.screen, near: speed.uniforms.near, far: speed.uniforms.far },
       vertexShader: `
         attribute vec3 center, along; attribute vec2 info; uniform float time, life;
         varying vec2 vAt; varying float vAge, vFar, vSeed;
@@ -109,25 +109,30 @@ window.createMissiles = function createMissiles(scene, plane, parts) {
   show(smoke.mesh, 1003); show(flame.mesh, 1005);
 
   // ---------- Firing and reloading ----------
-  let flying = [], stock = SETTINGS.stock, ammo = SETTINGS.ammo, loading = 0, filling = 0, side = 1, next = 0, written = 0;
+  let flying = [], stock = SETTINGS.stock, ammo = SETTINGS.ammo, loading = 0, filling = 0, heavy = 0, side = 1, next = 0, written = 0;
   const forward = vector(), aim = vector(), axis = vector(), now = vector(), step = vector(), spot = vector();
-  const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), spin = new THREE.Quaternion(), AXLE = new THREE.Vector3(0.25, 0.3, 1).normalize(), ONE = new THREE.Vector3(1, 1, 1), AHEAD = new THREE.Vector3(0, 0, -1), NOTHING = new THREE.Matrix4().makeScale(0, 0, 0);
+  const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), spin = new THREE.Quaternion(), AXLE = new THREE.Vector3(0.25, 0.3, 1).normalize(), ONE = new THREE.Vector3(1, 1, 1), BIG = new THREE.Vector3(2.1, 2.1, 1.6), HUGE = new THREE.Vector3(4.2, 4.2, 3), HEAD = new THREE.Vector3(1.3, 1.3, 1), AHEAD = new THREE.Vector3(0, 0, -1), NOTHING = new THREE.Matrix4().makeScale(0, 0, 0);
 
   // target = the locked drone, or null for a straight shot.
-  function fire(target, planeSpeed) {
-    if (ammo < 1 || flying.filter((m) => !m.show && !m.rocket).length >= MINE || flying.length >= MOST) return false;
-    ammo--; stock--; side = -side;
+  // n: the second, third... of missiles that leave together (see the heavy fighter in hangar.js).
+  // special: a missile of a special weapon does not use the stock (see arsenal.js).
+  function fire(target, planeSpeed, n = 0, special = null) {
+    const big = heavy > 0 && !special;                                          // one from a purple crate goes first (see supply.js)
+    if ((ammo < 1 && !big && !special) || flying.filter((m) => !m.show && !m.rocket && !m.head).length >= MINE || flying.length >= MOST) return false;
+    if (big) heavy--; else if (!special) { ammo--; stock--; }
+    side = -side;
     forward.copy(AHEAD).applyQuaternion(plane.quaternion);
     flying.push({
-      position: new THREE.Vector3(side * SETTINGS.from[0], SETTINGS.from[1], SETTINGS.from[2]).applyQuaternion(plane.quaternion).add(plane.position),
-      way: forward.clone(), speed: planeSpeed, drop: 3.5, target, age: 0, gap: 0, seed: Math.random() + (SETTINGS.magic ? 1 : 0), magic: SETTINGS.magic, power: SETTINGS.power
+      position: new THREE.Vector3(side * SETTINGS.from[0] * (n > 1 ? 0.3 : 1), SETTINGS.from[1] - (n > 1 ? 0.5 : 0), SETTINGS.from[2]).applyQuaternion(plane.quaternion).add(plane.position),
+      way: forward.clone(), speed: planeSpeed, drop: 3.5, target, age: 0, gap: 0, seed: Math.random() + (SETTINGS.magic ? 1 : 0), magic: SETTINGS.magic, power: big ? 150 : SETTINGS.power, reach: big ? 40 : undefined, heavy: big, ...special
     });
     return true;
   }
   // A missile of a friend: only a picture that flies like his. His own browser decides what it hits.
-  function showMissile(position, way, planeSpeed, target, from, magic = false) {
-    if (flying.length < MOST) flying.push({ position, way, speed: planeSpeed, drop: 3.5, target, age: 0, gap: 0, seed: Math.random() + (magic ? 1 : 0), show: true, from, magic });
+  function showMissile(position, way, planeSpeed, target, from, magic = false, special = null) {
+    if (flying.length < MOST) flying.push({ position, way, speed: planeSpeed, drop: 3.5, target, age: 0, gap: 0, seed: Math.random() + (magic ? 1 : 0), show: true, from, magic, ...special });
   }
+  const addFlying = (m) => { if (flying.length < MOST) flying.push({ drop: 0, age: 0, gap: 0, seed: Math.random(), ...m }); };   // the heads of the fleet missile
   // A small rocket that flies straight (see gunship.js). power: how much it takes from a boat. reach: people on the ground this near.
   const ROCKET = { speed: 420, push: 4, life: 3.2, burn: 1.0, touch: 5, bullets: 2, size: new THREE.Vector3(0.62, 0.62, 0.5) };
   function rocket(position, way, planeSpeed, { show, power, reach }) {
@@ -135,7 +140,7 @@ window.createMissiles = function createMissiles(scene, plane, parts) {
   }
   const alive = (m) => (m.target.decoy ? !m.target.gone : m.show ? !m.target.gone && !m.target.crashed : drones.list.includes(m.target) || reds.targets.includes(m.target) || foes.list.includes(m.target));
   const places = () => Math.min(SETTINGS.ammo, stock);      // the last missiles cannot fill every place
-  function reset() { stock = SETTINGS.stock; ammo = places(); loading = filling = 0; flying = []; smoke.data.info.array.fill(-1e6); smoke.touch(); }
+  function reset() { stock = SETTINGS.stock; heavy = 0; ammo = places(); loading = filling = 0; flying = []; smoke.data.info.array.fill(-1e6); smoke.touch(); }
 
   function puff(position, way, birth, magic) {
     position.toArray(smoke.data.center.array, next * 3);
@@ -159,8 +164,10 @@ window.createMissiles = function createMissiles(scene, plane, parts) {
       m.speed = m.rocket ? THREE.MathUtils.damp(m.speed, ROCKET.speed, ROCKET.push, dt) : THREE.MathUtils.damp(m.speed, m.top || SETTINGS.speed, m.top ? 1.6 : SETTINGS.push, dt);   // top, bend, last, hit: a missile of a ship (see threat.js)
       const touch = m.rocket ? ROCKET.touch : SETTINGS.touch;
       if (m.target && !alive(m)) m.target = null;
-      const turning = m.bend ? m.bend : m.show || foes.list.includes(m.target) ? foes.turn : SETTINGS.turn;
-      if (m.target && m.age > SETTINGS.straight) {
+      const turning = m.bend ? m.bend : m.show || foes.list.includes(m.target) ? foes.turn : m.turns || SETTINGS.turn;
+      if (m.dizzy) m.way.applyAxisAngle(m.dizzy, 1.3 * dt).normalize();   // jammed: it flies in circles (see threat.js)
+      if (m.guide) { m.guide(m, dt); if (m.gone) continue; }
+      else if (m.target && m.age > SETTINGS.straight) {
         // Aim at the place where the drone will be when the missile gets there.
         const { position, velocity } = m.target;
         let wait = position.distanceTo(m.position) / m.speed;
@@ -172,23 +179,24 @@ window.createMissiles = function createMissiles(scene, plane, parts) {
       now.copy(m.position).addScaledVector(m.way, m.speed * dt);
       m.drop *= Math.exp(-4 * dt); now.y -= m.drop * dt;
 
-      const foe = m.show || m.fooled ? null : foes.touched(m.position, now, touch), drone = foe || m.show ? null : drones.touched(m.position, now, touch), boat = foe || drone || m.show ? null : reds.missile(m.position, now, m.power);
+      const foe = m.show || m.fooled || m.cruise ? null : foes.touched(m.position, now, touch), drone = foe || m.show || m.cruise ? null : drones.touched(m.position, now, touch), boat = foe || drone || m.show || m.cruise ? null : reds.missile(m.position, now, m.power);
       if (m.fooled && m.target && now.distanceTo(m.target.position) < SETTINGS.touch + 4) { // it followed a flare
         m.gone = m.target.gone = true; explosion.burst(m.target.position, axis.copy(m.target.velocity), false);
       } else if (foe && m.rocket) {
         m.gone = true; for (let i = 0; i < ROCKET.bullets; i++) foes.struck(foe, false);
         explosion.burst(foe.position, axis.copy(foe.velocity), 'rocket');
       } else if (foe) {
-        m.gone = true; foes.struck(foe, true);
+        m.gone = true; foes.struck(foe, true); if (m.heavy) foes.struck(foe, true);
         explosion.burst(foe.position, axis.copy(foe.velocity).addScaledVector(m.way, 25), true);
       } else if (m.show && m.target && now.distanceTo(m.target.position) < SETTINGS.touch + 4) {
         m.gone = true; explosion.burst(m.target.position, axis.copy(m.target.velocity).addScaledVector(m.way, 25), true); if (m.hit) m.hit();
+      } else if (!m.show && !m.fooled && !m.cruise && crates.missile(m.position, now)) { m.gone = true;
       } else if (drone) {
         m.gone = true; down.push(drone);
         explosion.burst(drone.position, axis.copy(drone.velocity).addScaledVector(m.way, 25), true);
       } else if (boat) {
         m.gone = true; now.copy(boat.place);
-        explosion.burst(now, axis.set(0, 6, 0), m.rocket ? 'rocket' : false);
+        explosion.burst(now, axis.set(0, 6, 0), m.rocket ? 'rocket' : false); if (m.head) { now.y += 7; explosion.burst(now, axis.set(0, 14, 0), true); }
       } else {
         // Buildings and the ground, in short steps, so that nothing is skipped.
         const parts = Math.ceil(m.speed * dt / 6);
@@ -204,6 +212,7 @@ window.createMissiles = function createMissiles(scene, plane, parts) {
         }
         if (m.age > (m.rocket ? ROCKET.life : m.last || SETTINGS.life)) m.gone = true;
       }
+      if (m.gone && m.heavy && m.age <= SETTINGS.life) crates.blow(now, true);
       const long = now.distanceTo(m.position);
       for (; m.gap < long; m.gap += GAP) if (!m.rocket || (m.age < ROCKET.burn && m.age > 0.16)) puff(spot.lerpVectors(m.position, now, m.gap / long).addScaledVector(m.way, -LENGTH / 2), m.way, time.value - dt * (1 - m.gap / long), m.magic);
       if (m.gone && m.magic && m.age <= SETTINGS.life) { const hit = foe || drone || (m.show && m.target); drawing.confetti?.(hit ? hit.position : now, hit ? hit.velocity : null); }
@@ -216,10 +225,10 @@ window.createMissiles = function createMissiles(scene, plane, parts) {
     for (let i = 0; i < MOST; i++) {
       const m = flying[i];
       if (m) turn.setFromUnitVectors(AHEAD, m.way);
-      bodies.setMatrixAt(i, m && !m.magic ? matrix.compose(m.position, turn, m.rocket ? ROCKET.size : ONE) : NOTHING);
+      bodies.setMatrixAt(i, m && !m.magic ? matrix.compose(m.position, turn, m.cruise ? HUGE : m.head ? HEAD : m.rocket ? ROCKET.size : m.heavy ? BIG : ONE) : NOTHING);
       if (m && m.magic) stars.setMatrixAt(i, matrix.compose(m.position, turn.multiply(spin.setFromAxisAngle(AXLE, m.age * 9 + m.seed * 6)), ONE)); else stars.setMatrixAt(i, NOTHING);
       if (m) {
-        spot.copy(m.position).addScaledVector(m.way, -LENGTH / 2 - 0.9).toArray(flame.data.center.array, i * 3);
+        spot.copy(m.position).addScaledVector(m.way, (-LENGTH / 2 - 0.9) * (m.cruise ? 2.6 : 1)).toArray(flame.data.center.array, i * 3);
         spot.copy(m.way).multiplyScalar(1.5).toArray(flame.data.along.array, i * 3);
       }
       flame.data.info.array.set([m && (!m.rocket || m.age < ROCKET.burn) ? time.value : -1e6, m ? m.seed : 0], i * 2);
@@ -233,12 +242,12 @@ window.createMissiles = function createMissiles(scene, plane, parts) {
   const box = document.getElementById('missiles'), icons = box.querySelector('p'), count = box.querySelector('span'), bar = box.querySelector('i');
   let shown = '';
   function meter() {
-    const words = `${ammo}/${SETTINGS.ammo}/${stock}/${SETTINGS.stock}`;
+    const words = `${heavy}/${ammo}/${SETTINGS.ammo}/${stock}/${SETTINGS.stock}`;
     if (words !== shown) {
       shown = words;
-      icons.innerHTML = '<b></b>'.repeat(ammo) + '<b class="used"></b>'.repeat(Math.max(0, SETTINGS.ammo - ammo));
+      icons.innerHTML = '<b class="heavy"></b>'.repeat(heavy) + '<b></b>'.repeat(ammo) + '<b class="used"></b>'.repeat(Math.max(0, SETTINGS.ammo - ammo));
       count.textContent = `${stock}/${SETTINGS.stock}`;
-      box.dataset.state = !stock ? 'none' : ammo ? 'ready' : 'empty';
+      box.dataset.state = heavy ? 'ready' : !stock ? 'none' : ammo ? 'ready' : 'empty';
       box.dataset.stock = stock <= 2 ? 'low' : 'ok';
     }
     bar.style.transform = `scaleX(${(!stock ? 0 : ammo < places() ? loading : 1).toFixed(3)})`;
@@ -258,5 +267,5 @@ window.createMissiles = function createMissiles(scene, plane, parts) {
     return stock < SETTINGS.stock || ammo < places();
   }
 
-  return { SETTINGS, ROCKET, rocket, drawing, refresh, add, rearm, show: showMissile, fire, reset, update, get ammo() { return ammo; }, get stock() { return stock; }, set stock(n) { stock = n; ammo = Math.min(ammo, n); }, get loading() { return loading; }, get flying() { return flying; } };
+  return { SETTINGS, ROCKET, rocket, add_flying: addFlying, drawing, refresh, add, rearm, show: showMissile, fire, reset, update, get ammo() { return ammo; }, get stock() { return stock; }, set stock(n) { stock = n; ammo = Math.min(ammo, n); }, get heavy() { return heavy; }, set heavy(n) { heavy = n; meter(); }, get loading() { return loading; }, get flying() { return flying; } };
 };

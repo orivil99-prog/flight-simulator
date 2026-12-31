@@ -208,10 +208,11 @@ window.createClouds = function createClouds(renderer, atmosphere) {
     precision highp float; precision highp sampler3D;
     in vec2 vAt; uniform vec3 eye, corner, across, upwards; uniform vec2 size; uniform float frame;`;
   const march = new THREE.ShaderMaterial({
-    glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, uniforms: { ...view, ...shared, ...volumes, ...atmosphere.uniforms },
+    glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, uniforms: { ...view, ...shared, ...volumes, ...atmosphere.uniforms, hillMap: { value: null }, hillBox: { value: new THREE.Vector4(0, 0, 1, 1) }, hills: { value: 0 } },
     vertexShader: fullScreen,
     fragmentShader: `
-      ${viewGlsl}
+      ${viewGlsl} uniform sampler2D hillMap; uniform vec4 hillBox; uniform float hills;
+      float overHills(vec3 p) { return p.y - textureLod(hillMap, (p.xz - hillBox.xy) / hillBox.zw, 0.0).r; }
       layout(location = 0) out vec4 outColor; layout(location = 1) out vec4 outDistance;
       ${atmosphere.glsl.replaceAll('cameraPosition', 'eye')}
       ${shadowGlsl} ${densityGlsl}
@@ -225,6 +226,11 @@ window.createClouds = function createClouds(renderer, atmosphere) {
           t = max(0.0, min(a, b)); end = min(end, max(a, b));
         } else if (eye.y < ${f(BASE)} || eye.y > ${f(TOP)}) return;
         if (t >= end) return;
+        // Mountains (see land.js) stand in the clouds: the line ends where it meets one.
+        if (hills > 0.5) {
+          float far = min(end, 24000.0), was = t; for (int i = 1; i <= 40; i++) { float k = float(i) / 40.0, next = mix(t, far, k * k); if (overHills(eye + way * next) < 0.0) { float a = was, b = next; for (int j = 0; j < 6; j++) { float m = 0.5 * (a + b); if (overHills(eye + way * m) < 0.0) b = m; else a = m; } end = b; break; } was = next; }
+          if (t >= end) return;
+        }
         // Every pixel starts at a slightly different place, which turns stripes into fine noise.
         float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * frame, vec2(0.06711056, 0.00583715))));
         float flat_ = max(length(way.xz), 0.02), toSun = dot(way, sunDirection), left = 1.0, seen = 0.0, middle = 0.0;
@@ -344,7 +350,11 @@ window.createClouds = function createClouds(renderer, atmosphere) {
     renderer.setRenderTarget(where);
     renderer.render(quadScene, quadCamera);
   }
+  // In another country with mountains: its heights, and where nothing of the sky is seen (in a tunnel).
+  let there = null;
+  function visit(shore, closed) { there = shore ? { closed } : null; const u = march.uniforms; if (shore) { u.hillMap.value = shore.map; u.hillBox.value.set(shore.x, shore.z, shore.wide, shore.deep); } }
   function update(camera, dt) {
+    march.uniforms.hills.value = there && camera.position.y >= BASE - 20 ? 1 : 0; overlay.visible = !(there && there.closed(camera.position));
     clock += dt; frame = (frame + 1) % 64;
     shared.cloudDrift.value.set(WIND[0] * clock, WIND[1] * clock);
     renderer.getDrawingBufferSize(size).multiplyScalar(0.5).ceil();
@@ -389,5 +399,5 @@ window.createClouds = function createClouds(renderer, atmosphere) {
   const restart = () => { clock = 0; };
 
   atmosphere.setClouds(shadowGlsl, shared);
-  return { update, restart, inside, overlay, wrapPlane, cloudMap, march };
+  return { visit, update, restart, inside, overlay, wrapPlane, cloudMap, march };
 };

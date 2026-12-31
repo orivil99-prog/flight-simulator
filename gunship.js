@@ -12,7 +12,7 @@ window.createGunship = function createGunship(parts) {
     // Rockets: seconds between two rockets, how wide they spread, and how near the nose a target must be to aim at it (degrees).
     rockets: { gap: 0.08, spread: 0.75, help: 16, range: 1200, speed: 400, drone: 5 },
     // Flares: how many, how long they burn, how long they fool a missile that is on its way, seconds.
-    flares: { count: 12, burn: 3.4, fool: 2.2, near: 1600 }
+    flares: { count: 12, burn: 3.4, fool: 2.2, near: 1600, bought: [0, 30, 24, 18, 12] }   // bought: seconds between two, for the other planes at every level of the shop
   };
   const TEXT = {
     only: tr`הרקטות הן רק במסוק התקיפה`, empty: tr`הרקטות נגמרו. נוחתים בשדה התעופה כדי למלא`, wait: tr`הרקטות נטענות`,
@@ -28,6 +28,8 @@ window.createGunship = function createGunship(parts) {
   const lights = [];                                               // burning flares
   const fooling = new Map();                                       // whose missiles are led away now: the target -> until when
   let clock = 0;
+  let level = 0;                                                   // of the flares in the shop; the attack helicopter has them from the start
+  const flaring = () => (spec().flares ? spec().flares - level : SETTINGS.flares.bought[level]);   // seconds between two, 0 = no flares
   const spec = () => hangar.spec, armed = () => !!spec().rockets;
 
   function fill() { const { rockets } = spec(); stock = rockets ? rockets.salvos : 0; reload = cool = filling = 0; mine.yaw = mine.pitch = 0; mine.target = null; }
@@ -148,7 +150,7 @@ window.createGunship = function createGunship(parts) {
   missiles.drawing.show(glow.mesh, 1005); glow.mesh.visible = false;
   // Returns false when they are not ready. The helicopter asks (see heli.js).
   function flare() {
-    const { flares: own } = spec();
+    const own = flaring();
     if (!own || flight.crashed || landing.grounded) return false;
     if (cool > 0) { sound.play('click'); landing.say(TEXT.cooling(Math.ceil(cool)), 1.5); return false; }
     cool = own; flares++;
@@ -191,20 +193,21 @@ window.createGunship = function createGunship(parts) {
   }
 
   // ---------- Friends ----------
-  const news = () => (spec().cannon ? { j: [Math.round(mine.yaw * 100) / 100, Math.round(mine.pitch * 100) / 100, flares, salvos] } : null);
+  const news = () => (spec().cannon || flaring() ? { j: [Math.round(mine.yaw * 100) / 100, Math.round(mine.pitch * 100) / 100, flares, salvos] } : null);
   function friends(dt) {
     if (!mates()) return;
     for (const mate of mates().list) {
       if (!mate.look || !mate.extra) continue;
       const [yaw, pitch, lit, shot] = mate.extra, { model, type } = mate.look, old = mate.counted;
-      if (!PLANES[type].cannon) continue;
+      if (PLANES[type].cannon) {
       const pose = mate.barrel ||= { yaw: 0, pitch: 0 }, soft = 1 - Math.exp(-12 * dt);
       pose.yaw += (yaw - pose.yaw) * soft; pose.pitch += (pitch - pose.pitch) * soft;
       if (model.turret) model.turret(pose.yaw, pose.pitch);
+      }
       mate.counted = [lit, shot];                                   // the first news is only the start of the count
       if (!old || mate.crashed || mate.lost) continue;
       if (lit > old[0]) { drop(mate, mate.velocity, mate); sound.play('flare', { place: mate.position }); }
-      if (shot > old[1]) going.push({ left: PLANES[type].rockets.count, wait: 0, mate });
+      if (shot > old[1] && PLANES[type].rockets) going.push({ left: PLANES[type].rockets.count, wait: 0, mate });
     }
   }
 
@@ -212,15 +215,17 @@ window.createGunship = function createGunship(parts) {
   function update(dt) {
     clock += dt;
     if (id !== hangar.id) { id = hangar.id; fill(); }
-    const { cannon, rockets } = spec();
+    const { cannon, rockets } = spec(); cool = Math.max(0, cool - dt);
     if (cannon) {
       turn(dt, cannon);
       const { turret: pose } = hangar.current; if (pose) pose(mine.yaw, mine.pitch);
-      reload = Math.max(0, reload - dt); cool = Math.max(0, cool - dt);
+      reload = Math.max(0, reload - dt);
       if (landing.parked && stock < rockets.salvos && (filling += dt / rockets.fill) >= 1) { filling = 0; stock++; }
     }
     friends(dt); launch(dt); burn(dt); draw();
   }
+
+  function refill() { const { rockets } = spec(); if (rockets) { stock = rockets.salvos; cool = 0; } }   // from a crate (see supply.js)
 
   // ---------- On the screen ----------
   const box = document.createElement('div'); box.id = 'pods'; box.dir = language.dir; box.hidden = true;
@@ -231,7 +236,7 @@ window.createGunship = function createGunship(parts) {
   function draw() {
     const on = armed(); if (box.hidden === on) box.hidden = !on;
     if (!on) return;
-    const { rockets, flares: own } = spec(), words = `${stock * rockets.count}|${cool > 0 ? Math.ceil(cool) : tr`מוכנים`}`;
+    const { rockets } = spec(), own = flaring(), words = `${stock * rockets.count}|${cool > 0 ? Math.ceil(cool) : tr`מוכנים`}`;
     if (words !== told) { told = words; [count.textContent, state.textContent] = words.split('|'); box.dataset.state = stock ? 'ok' : 'none'; }
     bar.style.transform = `scaleX(${(stock ? 1 - reload / rockets.reload : 0).toFixed(3)})`; bar2.style.transform = `scaleX(${(1 - cool / own).toFixed(3)})`;
   }
@@ -248,5 +253,5 @@ window.createGunship = function createGunship(parts) {
     if (seen) sight.classList.toggle('exact', mine.exact);
   }
 
-  return { SETTINGS, TEXT, turret, friend, reset, press, flare, update, mark, news, mine, lights, get stock() { return stock; }, get cool() { return cool; }, get reload() { return reload; }, get counts() { return [flares, salvos]; } };
+  return { SETTINGS, TEXT, flaring, get level() { return level; }, set level(n) { level = n; }, turret, friend, reset, refill, press, flare, update, mark, news, mine, lights, get stock() { return stock; }, get cool() { return cool; }, get reload() { return reload; }, get counts() { return [flares, salvos]; } };
 };
