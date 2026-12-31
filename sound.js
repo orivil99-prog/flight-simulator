@@ -154,7 +154,8 @@ window.createSound = function createSound(camera) {
     if (context) { if (on) context.suspend(); else context.resume(); }
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden) hold(true); });      // the game loop lets it go on
-  const loudness = () => { if (context) out.gain.setTargetAtTime(muted ? 0 : volume, context.currentTime, 0.02); };
+  const loudness = () => { if (context) out.gain.setTargetAtTime(muted ? 0 : volume * quiet, context.currentTime, quiet < 1 ? 0.08 : 0.02); };
+  let quiet = 1;                                                     // quieter while a friend is talking (see voice.js)
 
   // ---------- One sound ----------
   const way = new THREE.Vector3(), side = new THREE.Vector3();
@@ -247,7 +248,7 @@ window.createSound = function createSound(camera) {
   return {
     SETTINGS, start, voice, hold, play, music, heard, reset, update,
     toggle() { muted = !muted; loudness(); save(); return muted; },
-    get muted() { return muted; }, get volume() { return volume; }, set volume(v) { volume = clamp(v, 0, 1); muted = false; loudness(); save(); },
+    duck(much) { quiet = much; loudness(); }, get muted() { return muted; }, get volume() { return volume; }, set volume(v) { volume = clamp(v, 0, 1); muted = false; loudness(); save(); },
     get debug() { return { context, out, world, buffers, final, live: live.size, spool, held }; }
   };
 };

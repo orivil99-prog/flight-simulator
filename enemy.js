@@ -123,6 +123,7 @@ window.createEnemy = function createEnemy(parts) {
   // ---------- They shoot at me ----------
   const seen = () => { const h = plane.position.y - Math.max(0, land.high(plane.position.x, plane.position.z)); return h > SETTINGS.rockets.low; };
   function shoot(dt) {
+    if (parts.chances().eased) dt *= 0.5;                            // a convoy was stopped (see chances.js)
     if (!threat.on || flight.crashed || threat.safe || threat.jammed > 0) return; let busy = 0; const me = plane.position, list = active(); for (const t of list) for (const g of t.guns) if (g.burst > 0) busy++;
     for (const t of list) for (const g of t.guns) {
       if (!alive(g)) continue; const far = g.position.distanceTo(me);
@@ -142,8 +143,8 @@ window.createEnemy = function createEnemy(parts) {
   const veil = document.createElement('div'); veil.id = 'voyage'; veil.hidden = true; veil.dir = language.dir; veil.innerHTML = '<b></b><span></span><small></small>'; document.body.append(veil); const [vTitle, vSub, vSkip] = veil.children;
   const alone = () => !(room() && room().flying), allowed = () => bosses.land && alone();
   function swap(yes) {
-    on = yes; land.show(yes); airport.guides.visible = !yes; skyline.show(!yes); bosses.end(false); missiles.reset(); explosion.clear(); supply.clear(); if (yes) { fires.clear(); setUp(); waitLast = SETTINGS.last; } else for (const t of Object.values(targets)) { for (const p of [...t.parts, ...t.guns]) p.group.visible = false; t.over = true; }
-    calm(yes); lines = []; told = false; if (!yes) reds.wait = Math.max(reds.wait, 45);
+    on = yes; document.body.classList.toggle('abroad', yes); land.show(yes); airport.guides.visible = !yes; skyline.show(!yes); bosses.end(false); missiles.reset(); explosion.clear(); supply.clear(); if (yes) { fires.clear(); setUp(); waitLast = SETTINGS.last; } else for (const t of Object.values(targets)) { for (const p of [...t.parts, ...t.guns]) p.group.visible = false; t.over = true; }
+    parts.chances().reset(); calm(yes); lines = []; told = false; if (!yes) reds.wait = Math.max(reds.wait, 45);
   }
   // Nobody attacks Tel Aviv meanwhile, and nobody comes over the sea here.
   function calm(yes) { reds.hold(yes); drones.hold(yes); missions.stop(yes); if (yes) armada.clear(); }
@@ -226,8 +227,8 @@ window.createEnemy = function createEnemy(parts) {
   }
   const panel = document.createElement('div'); panel.id = 'targets'; panel.hidden = true; panel.dir = language.dir; document.body.append(panel); let written = '';
   function list() {
-    const rows = ORDER.map((name) => { const t = targets[name], done = down(name), can = open(name); return [name, done ? '✓' : !can ? (name === 'fort' ? `${SIX.filter((name) => down(name)).length}/6` : TEXT.wave(wave[name] * PLAN.every)) : t ? `${t.parts.length - left(t).length}/${t.parts.length}` : '', done ? 'done' : can ? 'open' : 'shut']; }), key = JSON.stringify(rows); if (key === written) return; written = key;
-    panel.replaceChildren(Object.assign(document.createElement('b'), { textContent: TEXT.list }), ...rows.map(([name, words, cls]) => { const row = document.createElement('p'), a = document.createElement('span'), b = document.createElement('em'); row.className = cls; a.textContent = TEXT.names[name]; b.textContent = words; row.append(a, b); return row; }));
+    const rows = ORDER.map((name) => { const t = targets[name], done = down(name), can = open(name); return [name, done ? '✓' : !can ? (name === 'fort' ? `${SIX.filter((name) => down(name)).length}/6` : TEXT.wave(wave[name] * PLAN.every)) : t ? `${t.parts.length - left(t).length}/${t.parts.length}` : '', done ? 'done' : can ? 'open' : 'shut']; }).concat([['call', ...parts.refuel.row.slice(1)]]), key = JSON.stringify(rows); if (key === written) return; written = key;
+    panel.replaceChildren(Object.assign(document.createElement('b'), { textContent: TEXT.list }), ...rows.map(([name, words, cls]) => { const row = document.createElement('p'), a = document.createElement('span'), b = document.createElement('em'); row.className = cls; a.textContent = TEXT.names[name] || parts.refuel.row[0]; b.textContent = words; row.append(a, b); return row; }));
   }
   const big = Array.from({ length: 7 }, (_, i) => kit.sign('gold', i === 0)), small = Array.from({ length: 6 }, () => kit.sign('bossy'));
   function mark(camera, hidden) {
@@ -250,7 +251,7 @@ window.createEnemy = function createEnemy(parts) {
     get crowned() { return crowned; }, get fallen() { return SIX.filter((name) => down(name)).length; }, get idle() { return on && state === 'here' && !bosses.on && !lines.length && round() <= book().last && !active().length; },
     solids: () => active().flatMap((t) => [...t.parts, ...t.guns].filter(alive)), get list() { return active(); },
     get dots() { return active().map((t) => ({ position: t.middle, name: TEXT.names[t.name] })); },
-    get on() { return on; }, get busy() { return state === 'dark' || state === 'clip'; }, get state() { return state; }, get allowed() { return allowed(); }, get alone() { return alone(); },
+    get on() { return on; }, get ending() { return on && round() > book().last; }, get busy() { return state === 'dark' || state === 'clip'; }, get state() { return state; }, get allowed() { return allowed(); }, get alone() { return alone(); },
     // For threat.js, reds.js and armada.js.
     get most() { return on ? SETTINGS.hunters[count('airfield') ? 1 : 0] : fell('airfield') ? 'less' : null; }, get slower() { return (on ? count('radar') : fell('radar')) ? SETTINGS.slow[1] : 1; }, get blind() { return on && count('radar') ? SETTINGS.blind : null; }, get fewer() { return fell('port'); }, get thirsty() { return fell('fuel'); }
   };

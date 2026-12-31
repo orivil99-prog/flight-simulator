@@ -1,5 +1,6 @@
 // Fuel in the air. A big friendly plane circles above the sea, with a hose under each wing. Whoever comes from behind
 // to the end of a hose is connected and filled. The game helps to hold the place; a hard turn lets go.
+// In the enemy land it comes only when somebody calls it, stays above the sea for two minutes and flies away again.
 // With friends the host of the room moves the big plane and tells where it is (a few numbers in the usual news, see mates.js).
 window.createRefuel = function createRefuel(parts) {
   'use strict';
@@ -20,6 +21,8 @@ window.createRefuel = function createRefuel(parts) {
     touch: 7, quick: 14,           // metres and m/s: green, the hose connects
     letGo: 0.7,                    // seconds of steering that disconnect
     rest: 3,                       // seconds without help after that
+    // In the enemy land. seconds: until it is here, how long it stays, how long before the end it warns, from the end until the next call, and how much longer it waits for whoever drinks.
+    call: { middle: [-4600, 700, -600], radius: 2200, come: 40, stay: 120, warn: 20, again: 120, wait: 30, gone: 90, turn: 0.06, climb: 5 },
     sharp: 450                     // metres: closer than this it is drawn sharp like my plane
   };
   const TEXT = {
@@ -28,6 +31,9 @@ window.createRefuel = function createRefuel(parts) {
     where: { front: tr`ישר לפנים`, right: tr`מימין`, left: tr`משמאל`, back: tr`מאחור` },
     first: tr`מתקרבים אל העיגול. כשעוזבים את המקשים, המשחק עוזר`, joined: tr`הצינור התחבר!`,
     filling: (part) => tr`מתדלק באוויר ${part}. פנייה חזקה מנתקת`, full: tr`המכל מלא! ממשיכים לטוס`, off: (part) => tr`הצינור התנתק. יש לך ${part} דלק`,
+    call: { coming: (n) => tr`מטוס התדלוק בדרך! יגיע מעל הים בעוד ${n} שניות`, here: tr`מטוס התדלוק הגיע! הוא מעל הים לשתי דקות`, warn: tr`מטוס התדלוק עוזב בעוד 20 שניות`, left: tr`מטוס התדלוק עזב. אפשר לקרוא לו שוב בעוד 2 דקות`,
+      again: (time) => tr`אפשר לקרוא למטוס התדלוק שוב בעוד ${time}`, need: tr`הדלק יורד. H קורא למטוס תדלוק`, asked: tr`קוראים למטוס התדלוק...`,
+      row: tr`תדלוק (H)`, free: tr`לקרוא`, comes: (time) => tr`מגיע ${time}`, stays: (time) => tr`כאן ${time}`, waits: (time) => tr`שוב ${time}` },
     taken: tr`שני הצינורות תפוסים. מחכים רגע`, hit: tr`התנגשת במטוס התדלוק`
   };
   // Where the hose meets each plane: at the end of a short pipe, away from propellers and rotors. [x, y, z], and where the pipe starts.
@@ -102,22 +108,60 @@ window.createRefuel = function createRefuel(parts) {
   const best = (type) => { const { max, stall } = PLANES[type]; return clamp(max / 3.6 * SETTINGS.pace, Math.max(SETTINGS.slowest, stall / 3.6 * 1.4), SETTINGS.cruise); };
   const friends = () => (team() ? parts.mates().list.filter((mate) => !mate.crashed && !mate.lost && mate.news && !mate.news.ground && !mate.news.waiting) : []);
   function wanted() {
-    let slow = SETTINGS.cruise;
+    let slow = SETTINGS.cruise; if (away && phase !== 2) return slow;
     if (!flight.crashed && !landing.grounded && plane.position.distanceTo(group.position) < SETTINGS.care) slow = Math.min(slow, best(hangar.id));
     for (const mate of friends()) if (mate.look && mate.position.distanceTo(group.position) < SETTINGS.care) slow = Math.min(slow, best(mate.look.type));
     return slow;
   }
   function pose() {
-    const [x, y, z] = SETTINGS.middle, { radius } = SETTINGS;
+    const { middle: [x, y, z], radius } = ring();
+    if (away && (phase === 1 || phase === 3)) { between(x, y, z, radius); return; }
     group.position.set(x + Math.cos(angle) * radius, y, z - Math.sin(angle) * radius);
-    group.rotation.set(0, angle, Math.min(0.3, pace * pace / (9.8 * radius)), 'YXZ'); group.updateMatrixWorld();
+    const lean = Math.min(0.3, pace * pace / (9.8 * radius)); if (!away) tilt = lean; wish = lean;
+    group.rotation.set(0, angle, tilt, 'YXZ'); group.updateMatrixWorld();
     station.heading = -angle;
   }
+  // ---------- Called in the enemy land ----------
+  // phase: 0 = nobody called, 1 = on its way, 2 = here, 3 = it left. age: seconds in this phase. from: where on the circle it left.
+  let away = false, phase = 0, age = 0, from = 0, warned = false, spoken = 0, asked = -1e6, tilt = 0, wish = 0;                // tilt: how much it leans now; wish: how much it should
+  const ring = () => (away ? SETTINGS.call : SETTINGS), EAST = -Math.PI / 2, WEST = Math.PI / 2;
+  const here = () => !away || phase === 1 || phase === 2 || (phase === 3 && age < SETTINGS.call.gone), opened = () => !away || (phase === 2 && (on || age < SETTINGS.call.stay));
+  const clock = (n) => `${Math.floor(Math.max(0, n) / 60)}:${String(Math.ceil(Math.max(0, n)) % 60).padStart(2, '0')}`, left = () => Math.ceil(SETTINGS.call[['', 'come', 'stay', 'again'][phase]] - age);
+  function turnTo(n, since = 0) { phase = n; age = since; warned = false; if (n === 1) angle = EAST; if (n === 3) from = angle; }
+  // On its way it comes straight from the open sea to the south of the circle. Leaving, it turns west and climbs. Worked out from the age, so everybody sees the same.
+  function between(x, y, z, radius) {
+    const C = SETTINGS.call, v = SETTINGS.cruise; let roll = 0;
+    if (phase === 1) { const rest = Math.max(0, C.come - age); group.position.set(x - v * rest, y + C.climb * rest, z + radius); angle = EAST; }
+    else {
+      const all = Math.atan2(Math.sin(WEST - from), Math.cos(WEST - from)), s = Math.sign(all) || 1, bend = Math.min(age, Math.abs(all) / C.turn), h = from + s * C.turn * bend, k = v / (s * C.turn), on = v * (age - bend);
+      group.position.set(x + Math.cos(from) * radius + k * (Math.cos(h) - Math.cos(from)) - Math.sin(h) * on, y + C.climb * age, z - Math.sin(from) * radius - k * (Math.sin(h) - Math.sin(from)) - Math.cos(h) * on);
+      angle = h; if (bend === age) roll = 0.3 * s;
+    }
+    wish = roll; group.rotation.set(0, angle, tilt, 'YXZ'); group.updateMatrixWorld(); station.heading = -angle;
+  }
+  function visit(dt) {
+    if (!away || !phase) return; const C = SETTINGS.call; age += dt;
+    if (phase === 1 && age >= C.come) turnTo(2, age - C.come);
+    else if (phase === 2 && boss() && age >= C.stay && (age >= C.stay + C.wait || !(on || friends().some((mate) => mate.hose >= 0)))) turnTo(3);
+    else if (phase === 3 && age >= C.again) turnTo(0);
+  }
+  function tell() {                                                  // what changed, for everybody
+    if (phase !== spoken) { spoken = phase; if (phase === 1) { asked = -1e6; landing.say(TEXT.call.coming(left()), 5); } else if (phase === 2 && age < 5) { landing.say(TEXT.call.here, 5); sound.play('lock', { onScreen: true, rate: 0.7 }); } else if (phase === 3 && age < 5) landing.say(TEXT.call.left, 5); }
+    if (phase === 2 && !warned && age > SETTINGS.call.stay - SETTINGS.call.warn) { warned = true; if (!on && age < SETTINGS.call.stay) landing.say(TEXT.call.warn, 4); }
+  }
+  // The key H.
+  function call() {
+    if (!away || flight.crashed) return false;
+    if (phase === 0) { if (boss()) turnTo(1); else { asked = performance.now(); landing.say(TEXT.call.asked, 2); } } else landing.say(phase === 1 ? TEXT.call.coming(left()) : phase === 2 ? TEXT.low((plane.position.distanceTo(group.position) / 1000).toFixed(1), TEXT.where[direction()]).split('. ').at(-1) : TEXT.call.again(clock(left())), 3);
+    return true;
+  }
+  function travel() { const now = !!parts.away(); if (now === away) return; away = now; phase = age = spoken = 0; asked = -1e6; told = null; angle = 2.2; pace = SETTINGS.cruise; drop(); state = ''; side = -1; for (const line of lines) line.ready = false; }
   function move(dt) {
+    tilt = damp(tilt, wish, 1, dt); const flying = phase; visit(dt); if (away && (phase !== 2 || flying !== 2)) { pace = SETTINGS.cruise; return; }
     pace += clamp(wanted() - pace, -SETTINGS.change * dt, SETTINGS.change * dt);
-    angle += pace / SETTINGS.radius * dt;
+    const { radius } = ring(); angle += pace / radius * dt;
     if (told && !boss()) {
-      const age = Math.min((performance.now() - told.at) / 1000, 3), gap = Math.atan2(Math.sin(told.angle + told.pace / SETTINGS.radius * age - angle), Math.cos(told.angle + told.pace / SETTINGS.radius * age - angle));
+      const age = Math.min((performance.now() - told.at) / 1000, 3), gap = Math.atan2(Math.sin(told.angle + told.pace / radius * age - angle), Math.cos(told.angle + told.pace / radius * age - angle));
       if (age < 3) { if (Math.abs(gap) > 0.08) angle += gap; else angle += gap * (1 - Math.exp(-1.6 * dt)); pace = damp(pace, told.pace, 3, dt); }
     }
     angle %= Math.PI * 2;
@@ -143,16 +187,18 @@ window.createRefuel = function createRefuel(parts) {
 
   // keys: { steer, brake }: what the pilot presses now.
   function update(dt, keys) {
-    advance(dt); pose();
+    travel(); advance(dt); pose(); tell();
     rest = Math.max(0, rest - dt); warnedTaken -= dt;
-    const away = plane.position.distanceTo(group.position);
+    const gone = plane.position.distanceTo(group.position);
     if (flight.crashed || landing.grounded) { drop(); state = ''; far = Infinity; leaving = 0; return; }
     remind();
-    if (dt > 0 && away < 60 && touches(dt)) { drop(); state = ''; crash(false, TEXT.hit); return; }
+    if (!here()) { drop(); state = ''; side = -1; far = Infinity; leaving = 0; return; }
+    if (dt > 0 && gone < 60 && touches(dt)) { drop(); state = ''; crash(false, TEXT.hit); return; }
     if (full && landing.fuel < SETTINGS.enough - 0.1) full = false;
-    if (away > SETTINGS.ring || (!on && !leaving && (full || landing.fuel > SETTINGS.enough))) { drop(); state = ''; side = -1; far = Infinity; return; }
+    if (on && !opened()) { release(TEXT.off(part())); }
+    if (gone > SETTINGS.ring || (!opened() && !leaving) || (!on && !leaving && (full || landing.fuel > SETTINGS.enough))) { drop(); state = ''; side = -1; far = Infinity; return; }
     choose();
-    if (side < 0) { state = ''; if (away < 300 && warnedTaken <= 0) { warnedTaken = 8; landing.say(TEXT.taken, 3); } return; }
+    if (side < 0) { state = ''; if (gone < 300 && warnedTaken <= 0) { warnedTaken = 8; landing.say(TEXT.taken, 3); } return; }
     seatOf(side, hangar.id, goal);
     nose.set(0, 0, -1).applyQuaternion(group.quaternion); way.copy(nose).multiplyScalar(pace);
     if (dt <= 0) return;
@@ -246,9 +292,11 @@ window.createRefuel = function createRefuel(parts) {
     return Math.abs(a) < 0.45 ? 'front' : Math.abs(a) > 2.4 ? 'back' : a > 0 ? 'right' : 'left';
   }
   function remind() {
-    if (landing.fuel > SETTINGS.remind + 0.05) reminded = false;
+    if (landing.fuel > (away ? 0.55 : SETTINGS.remind + 0.05)) reminded = false;
+    if (away && phase === 0 && !reminded && landing.fuel < 0.5 && landing.fuel > 0) { reminded = true; landing.say(TEXT.call.need, 6); return; }
+    if (landing.fuel > SETTINGS.remind + 0.05) return;
     if (reminded || on || landing.fuel >= SETTINGS.remind || landing.fuel <= 0) return;
-    reminded = true;
+    reminded = true; if (away && phase !== 2) return;
     landing.say(TEXT.low((plane.position.distanceTo(group.position) / 1000).toFixed(1), TEXT.where[direction()]), 6);
   }
 
@@ -256,14 +304,19 @@ window.createRefuel = function createRefuel(parts) {
   // k: my hose (1 or 2). The host adds the place and the speed of the big plane.
   function news() {
     if (!team()) return {};
-    if (!boss()) return on ? { y: [side + 1] } : {};
+    if (!boss()) return { ...(on ? { y: [side + 1] } : null), ...(away && phase === 0 && performance.now() - asked < 2500 ? { fq: 1 } : null) };
     if (performance.now() - ticked > 150) { advance(0); pose(); }   // my game stands still, the big plane does not
-    return { y: [on ? side + 1 : 0, Math.round(angle * 1e5) / 1e5, Math.round(pace * 10) / 10] };
+    return { y: [on ? side + 1 : 0, Math.round(angle * 1e5) / 1e5, Math.round(pace * 10) / 10], ...(away ? { fq: [phase, Math.round(age * 10) / 10, Math.round(from * 1e4) / 1e4] } : null) };
   }
   function heard(d, mate, at) {
     const list = Array.isArray(d.y) && d.y.length <= 3 && d.y.every(Number.isFinite) ? d.y : [];
     mate.hose = list[0] === 1 || list[0] === 2 ? list[0] - 1 : -1;
     const room = parts.room();
+    if (away && boss() && d.fq === 1 && phase === 0) turnTo(1);
+    if (away && room && !boss() && mate.id === room.host && Array.isArray(d.fq) && d.fq.length === 3 && d.fq.every(Number.isFinite) && [0, 1, 2, 3].includes(d.fq[0]) && d.fq[1] >= 0 && d.fq[1] < 1e4 && Math.abs(d.fq[2]) < 100) {
+      const [n, t, a] = d.fq, before = phase === 2 && n === 1 && t > SETTINGS.call.come - 2;          // I am a moment before the host
+      if (!before && n !== phase) { turnTo(n, t); if (n === 3) from = a; } else if (n === phase) { if (Math.abs(age - t) > 1) age = t; if (n === 3) from = a; }
+    }
     if (room && mate.id === room.host && list.length === 3) told = { angle: list[1], pace: clamp(list[2], 20, 120), at: d.T + mate.skew };
   }
   // A friend who drinks sits exactly at the end of his hose, also when his news is a little late.
@@ -294,6 +347,8 @@ window.createRefuel = function createRefuel(parts) {
   }
   const end = vector(), root = vector();
   function draw(dt, clock) {
+    const shown = here(); if (group.visible !== shown) group.visible = shown;
+    if (!shown) { box.hidden = true; for (const one of pipes) { one.out = 0; one.rod.visible = one.tip.visible = false; } return; }
     const distance = camera.position.distanceTo(group.position), near = distance < SETTINGS.sharp * (sharp ? 1.1 : 1);
     look(near);
     for (const { mesh, on: lit, every, shift } of lamps) { mesh.visible = (clock + shift) % every < lit; mesh.scale.setScalar(Math.max(0.28, distance * 0.0016)); }
@@ -348,7 +403,11 @@ window.createRefuel = function createRefuel(parts) {
 
   pose(); look(false);
   return {
-    SETTINGS, TEXT, station, update, draw, reset, news, heard, seat, seatOf, pose, aimed, part,
+    SETTINGS, TEXT, get station() { return here() ? station : null; }, call, get phase() { return phase; }, get age() { return age; }, set age(n) { age = n; }, get drinking() { return on; },
+    // One line for the list of targets (see enemy.js), and what to do when the fuel is low.
+    get row() { const T = TEXT.call; return [T.row, phase === 0 ? T.free : [T.comes, T.stays, T.waits][phase - 1](clock(left())), phase === 0 ? 'free' : phase === 3 ? 'shut' : phase === 2 && age > SETTINGS.call.stay - SETTINGS.call.warn ? 'late' : 'open']; },
+    get hint() { return away ? TEXT.call.need : ''; },
+    update, draw, reset, news, heard, seat, seatOf, pose, aimed, part,
     get on() { return on; }, get state() { return state; }, get side() { return side; }, get far() { return far; }, get angle() { return angle; }, set angle(n) { angle = n; pose(); }, get pace() { return pace; }, set pace(n) { pace = n; }, group, lines
   };
 };

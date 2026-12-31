@@ -287,6 +287,6 @@ window.createLand = function createLand(parts) {
     for (const mesh of homes) { const data = mesh.userData, s = mesh.sphere, far = s.center.distanceTo(camera.position) - s.radius; data.distance = far + s.radius * 0.5; if (data.near) { const m = far > plainFrom ? data.far : data.near; if (mesh.material !== m) mesh.material = m; } if (data.until) mesh.visible = far < data.until; if (redraw) mesh.castShadow = !!data.shadow && far < data.shadow; }
     for (const mesh of chunks) mesh.userData.distance = mesh.geometry.boundingSphere.center.distanceTo(camera.position) - mesh.geometry.boundingSphere.radius * 0.5;
   }
-  const api = { show, update, high, solidAt, hidden, solid, place, outOf, into, tube, town, group, homes, chart, SPOTS, AIRFIELD, PORT, DEPOT, TUNNEL, box: { x: X0, z: Z0, wide: (W - 1) * STEP, deep: (H - 1) * STEP }, get on() { return on; }, get built() { return built; } };
+  const api = { show, update, high, solidAt, hidden, solid, place, lines, outOf, into, tube, town, group, homes, chart, SPOTS, AIRFIELD, PORT, DEPOT, TUNNEL, box: { x: X0, z: Z0, wide: (W - 1) * STEP, deep: (H - 1) * STEP }, get on() { return on; }, get built() { return built; } };
   return api;
 };

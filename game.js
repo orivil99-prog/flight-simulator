@@ -41,6 +41,7 @@
   const drones = createDrones(scene, materials, plane.userData.workshop);
 
   // ---------- Boats and people from the sea (see reds.js, redsview.js) ----------
+  let chances = null;                                             // targets that come and go there (see chances.js)
   let enemy = null;                                               // the attack on the enemy land (see enemy.js, which is made later)
   const reds = createReds({ city, fewer: () => !!enemy && enemy.fewer });
 
@@ -48,7 +49,7 @@
   // event.code is the physical key, so this also works with a Hebrew layout.
   const keyboard = createKeyboard();                               // the arrows and W, A, S, D can change places (see keyboard.js)
   const keys = new Set();
-  const USED_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyB', 'KeyT', 'KeyF', 'KeyE', 'KeyG', 'KeyV', 'KeyQ', 'KeyM', 'KeyK', 'KeyP', 'KeyX', 'KeyC', 'KeyZ', 'KeyJ', 'Escape', 'Space'];
+  const USED_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyB', 'KeyT', 'KeyF', 'KeyE', 'KeyG', 'KeyV', 'KeyQ', 'KeyM', 'KeyK', 'KeyP', 'KeyX', 'KeyC', 'KeyZ', 'KeyJ', 'KeyH', 'Escape', 'Space'];
   addEventListener('keydown', (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (room && room.open) { room.key(event); return; }            // the window of the friends (see room.js)
@@ -64,6 +65,7 @@
     if (event.code === 'KeyK') { keys.clear(); landing.say(keyboard.toggle() ? tr`מקלדת לרואי פועלת: האותיות והחצים התחלפו` : tr`מקלדת לרואי כבויה: המקשים חזרו לרגיל`, 4); }
     if (event.code === 'KeyP' && room) { event.preventDefault(); keys.clear(); room.toggle(true); return; }
     if (event.code === 'KeyM') landing.say(sound.toggle() ? tr`הסאונד כבוי` : tr`הסאונד פועל`, 1.5);
+    if (event.code === 'KeyH') refuel.call();                      // the refuelling plane, in the enemy land (see refuel.js)
     if (event.code === 'KeyJ') arsenal.jam();                      // jamming (see arsenal.js)
     if (event.code === 'KeyZ') arsenal.choose();                   // the special weapon
     const unarmed = !hangar.spec.stock;
@@ -246,7 +248,7 @@
   const gun = createGun(plane, { crates, drones, reds, foes, explosion, hits: city.hits, missiles }); // hold Q (see gun.js)
   const money = createMoney(plane);                               // prizes for hits and stunts (see money.js)
   const gear = { pose: (...pose) => hangar.gear.pose(...pose) };   // the wheels of the plane I fly now
-  const landing = createLanding({ fleet, sound: () => sound, plane, flight, airport, turbo, missiles, gun, explosion, gear, speed, scene, sun: atmosphere.uniforms.sunDirection.value, fly, keyboard, SETTINGS: LANDING, water: { rearm: (dt) => tanker.rearm(dt), get amount() { return tanker.amount; } } }); // fuel and landing (see landing.js)
+  const landing = createLanding({ hint: () => refuel.hint, fleet, sound: () => sound, plane, flight, airport, turbo, missiles, gun, explosion, gear, speed, scene, sun: atmosphere.uniforms.sunDirection.value, fly, keyboard, SETTINGS: LANDING, water: { rearm: (dt) => tanker.rearm(dt), get amount() { return tanker.amount; } } }); // fuel and landing (see landing.js)
   const dress = (model) => { model.traverse((part) => { part.receiveShadow = true; }); clouds.wrapPlane(model); speed.wrap(model); };
   const copter = createHelicopter({ plane, flight, forward, before: planeBefore, landing, turbo, explosion, city, airport, settings: () => fly.heli, flare: () => gunship.flare(), flares: () => gunship.flaring() > 0 });
   const fires = createFires({ scene, city, missiles, explosion, speed, money, landing, clouds });        // burning buildings (see fires.js)
@@ -257,14 +259,15 @@
   const threat = createThreat({ enemy: () => enemy, armada: () => armada, gunship: () => gunship, arsenal: () => arsenal, fleet, aim: () => aim, plane, flight, fly, landing, airport, city, drones, reds, missiles, explosion, sound, money, hangar, speed, camera, crash, room: () => room, mates: () => mates, guard: () => guard }); // the enemies shoot back (see threat.js)
   const armada = createArmada({ thirsty: () => !!enemy && enemy.thirsty, scene, materials, city, reds, threat: () => threat, explosion, sound, money, landing, plane }); reds.sides.push(armada); // their destroyer and their tanker (see armada.js)
   const skyline = createSkyline({ scene, city, plane, money, landing, sound });    // the tall towers (see towers.js)
-  const refuel = createRefuel({ scene, materials, clouds, speed, hangar, plane, flight, fly, before: planeBefore, landing, copter, views, camera, sound, turbo, crash, guide: () => guide, room: () => room, mates: () => mates }); // fuel in the air (see refuel.js)
+  const refuel = createRefuel({ scene, materials, clouds, speed, hangar, plane, flight, fly, before: planeBefore, landing, copter, views, camera, sound, turbo, crash, guide: () => guide, away: () => !!enemy && enemy.on, room: () => room, mates: () => mates }); // fuel in the air (see refuel.js)
   const guide = createGuide({ plane, flight, fly, landing, fleet, airport, refuel, camera, hangar, keyboard, copter, views, LANDING }); // the target and the speed for landing (see guide.js)
   const gunship = createGunship({ threat: () => threat, plane, flight, landing, missiles, gun, aim, drones, reds, foes, explosion, sound, camera, hangar, duel: () => duel, mates: () => (room && room.flying ? mates : null) }); // the attack helicopter (see gunship.js)
   const supply = createSupply({ arsenal: () => arsenal, scene, materials, city, water, fleet, airport, plane, flight, fly, hangar, landing, missiles, gun, gunship, tanker, turbo, threat, reds, drones, explosion, sound, money, crash, shotDown, room: () => room, mates: () => mates, duel: () => duel }); // crates under parachutes (see supply.js)
   const kit = createFoeKit({ scene, materials, city, explosion });                  // tools for the missions and the bosses (see foekit.js)
   const missions = createMissions({ kit, scene, reds, threat, explosion, sound, money, landing, plane, flight, fly, hangar, refuel, fleet, supply, skyline, drones, forward, room: () => room }); reds.sides.push(missions); // (see missions.js)
   const bosses = createBosses({ kit, scene, reds, threat, missions, armada, drones, missiles, explosion, sound, money, landing, plane, flight, fly, hangar, city, speed, away: () => enemy.on, done: () => enemy.crown(), room: () => room, mates: () => mates, guard: () => guard }); reds.sides.push(bosses); // (see bosses.js)
-  enemy = createEnemy({ land, kit, scene, bosses, threat, reds, drones, missions, armada, fires, supply, missiles, explosion, sound, money, landing, plane, flight, fly, hangar, fleet, airport, skyline, room: () => room, guard: () => guard, restart }); reds.sides.push(enemy);
+  enemy = createEnemy({ chances: () => chances, refuel, land, kit, scene, bosses, threat, reds, drones, missions, armada, fires, supply, missiles, explosion, sound, money, landing, plane, flight, fly, hangar, fleet, airport, skyline, room: () => room, guard: () => guard, restart }); reds.sides.push(enemy);
+  chances = createChances({ land, kit, scene, explosion, sound, money, landing, plane, flight, threat, enemy, bosses, room: () => room, guard: () => guard }); reds.sides.push(chances); // convoys and boats there (see chances.js)
   const shop = createShop({ missiles, turbo, radar, money, hangar, landing, restart, gun, gunship, threat, arsenal: () => arsenal });     // upgrades (see shop.js)
   // ---------- Flying with friends (see net.js, room.js, mates.js, duel.js, guard.js) ----------
   // Only on a page that has the window for it. Without a room nothing here changes the game.
@@ -278,10 +281,11 @@
   }
   const net = document.getElementById('friends') && createNet();
   const room = net && createRoom({ locked: (game) => (game === 'attack' && !bosses.land ? enemy.TEXT.later : ''), net, plane: () => hangar.id, battle: () => match(), fly: (news) => together(true, news), leave: () => together(false), heard: (...news) => { if (room.flying) mates.hear(...news); match().heard(...news); }, gone: (id) => mates.remove(id), prepare: (types) => mates.prepare(types), status: (id) => mates.status(id), tell: (...words) => landing.say(...words) });
+  const voice = net && createVoice({ net, room, sound });            // talking with the friends: N and L (see voice.js)
   const mates = net && createMates({ scene, materials, camera, hangar, explosion, room, net, duel: () => match(), plane, flight, turbo, landing, city, dress, speed, gunship, threat, refuel, supply });
   const duel = net && createDuel({ arsenal: () => arsenal, net, room, mates, plane, flight, hangar, gun, missiles, explosion, sound, landing, airport, money, speed, crash, restart, gunship });
   const raid = net && createRaid({ drones, city, reds, explosion, landing, money });   // drones in the waves (see raid.js)
-  const guard = net && createGuard({ enemy, arsenal: () => arsenal, armada, bosses: () => bosses, missions, raid, net, room, mates, plane, flight, hangar, gun, missiles, sound, landing, money, reds, tracers: (dt) => duel.tracers(dt), settle: () => redsView.settle(), crash, restart }); // together against the reds
+  const guard = net && createGuard({ enemy, chances, arsenal: () => arsenal, armada, bosses: () => bosses, missions, raid, net, room, mates, plane, flight, hangar, gun, missiles, sound, landing, money, reds, tracers: (dt) => duel.tracers(dt), settle: () => redsView.settle(), crash, restart }); // together against the reds
   const arsenal = createArsenal({ scene, city, plane, flight, landing, hangar, missiles, gunship, aim, drones, reds, threat, explosion, speed, sound, camera, radar, money, net, room, mates, duel, guard, tell: (one) => { if (match() && match().on) match().launched(one && one.id ? one : null); } }); // special weapons and jamming (see arsenal.js)
   const pause = createPause({ guard, enemy, bosses, threat, sound, restart: newFlight, keyboard, room });                  // Escape (see pause.js)
   const calm = {};
@@ -371,7 +375,7 @@
     if (friends) drones.tick(dt); else drones.update(dt, plane.position);
     const rammed = !flight.crashed && drones.touched(planeBefore, plane.position, drones.SETTINGS.touch + (fly.wide - 2) * 2);
     if (rammed) { if (rammed.hunter) threat.shot(rammed, false); else if (friends) shotDown(rammed); crash(true, tr`התנגשת בכטב"ם`); }
-    if (!friends) { reds.update(dt); if (!bosses.on && !enemy.on) armada.update(dt); missions.update(dt); bosses.update(dt); enemy.update(dt); } else { mates.report(dt); mates.update(dt); }
+    if (!friends) { reds.update(dt); if (!bosses.on && !enemy.on) armada.update(dt); missions.update(dt); bosses.update(dt); enemy.update(dt); chances.update(dt); } else { mates.report(dt); mates.update(dt); }
     kit.booms(dt);
     const boat = !flight.crashed && (plane.position.y < 60 || armada.fuelHere || missions.targets.length || bosses.on || enemy.on) && reds.hits(planeBefore, plane.position);
     if (boat && (boat.boat.side !== bosses || bosses.touched(boat.boat))) crash(false, boat.boat.side === bosses ? bosses.TEXT.crash : boat.boat.side === enemy ? enemy.TEXT.crash : boat.boat.side ? tr`התנגשת במטרה של האויב` : boat.boat.base ? boat.boat.kind === 'fuel' ? tr`התנגשת במטוס התדלוק של האויב` : tr`התנגשת במשחתת האויב` : boat.boat.kind === 'ship' ? tr`התנגשת באונייה` : tr`התנגשת בסירה`);
@@ -396,7 +400,7 @@
     camera.updateMatrixWorld();
     redsView.mark(camera, flight.crashed);
     if (!enemy.on) skyline.update(dt, clock, camera, !flight.crashed && !landing.grounded, flight.speed, forward);
-    armada.draw(dt, clock); armada.mark(camera, flight.crashed); missions.mark(camera, flight.crashed); bosses.draw(dt); bosses.mark(camera, flight.crashed); bosses.paint(); enemy.draw(dt); enemy.mark(camera, flight.crashed);
+    armada.draw(dt, clock); armada.mark(camera, flight.crashed); missions.mark(camera, flight.crashed); bosses.draw(dt); bosses.mark(camera, flight.crashed); bosses.paint(); enemy.draw(dt); enemy.mark(camera, flight.crashed); chances.mark(camera, flight.crashed);
     if (friends) mates.mark();
     guide.update(dt, { brake: keys.has('KeyS'), gas: keys.has('KeyW') });
     refuel.draw(dt, clock);
@@ -411,7 +415,7 @@
     if (!enemy.on) airport.update(camera, renderer.domElement.height, plane.position);
     aim.many = hangar.spec.locks || 1;
     aim.update(dt, forward, [...drones.list, ...reds.targets, ...foes.list.filter(arsenal.locks)], flight.crashed, missiles.flying);
-    radar.update(dt, plane.position, forward, drones.list, fires.list, reds, friends ? mates.list.map((one) => Object.assign(one, { color: room.color(one.id) })) : [], refuel.station, fleet.ships, supply.dots, armada.dots, enemy.on ? null : skyline, [...missions.dots, ...bosses.dots, ...enemy.dots], enemy.on ? land : null);
+    radar.update(dt, plane.position, forward, drones.list, fires.list, reds, friends ? mates.list.map((one) => Object.assign(one, { color: room.color(one.id) })) : [], refuel.station, fleet.ships, supply.dots, armada.dots, enemy.on ? null : skyline, [...missions.dots, ...bosses.dots, ...enemy.dots, ...chances.dots], enemy.on ? land : null);
     const redrawShadows = atmosphere.update(plane.position);
     city.update(camera, renderer.domElement.height, redrawShadows);
     water.update(camera, clock, clouds.inside(camera.position));
@@ -424,5 +428,5 @@
   });
 
   // For testing from the browser console.
-  window.sim = { land, enemy, bosses, kit, missions, skyline, armada, arsenal, guide, supply, fleet, refuel, landing, threat, gunship, scene, camera, renderer, plane, flight, city, atmosphere, water, clouds, speed, turbo, explosion, drones, radar, aim, missiles, gun, sound, pause, keyboard, money, hangar, copter, fires, tanker, reds, redsView, room, mates, duel, guard, raid, net, shop, airport, landing, views, restart };
+  window.sim = { voice, land, chances, enemy, bosses, kit, missions, skyline, armada, arsenal, guide, supply, fleet, refuel, landing, threat, gunship, scene, camera, renderer, plane, flight, city, atmosphere, water, clouds, speed, turbo, explosion, drones, radar, aim, missiles, gun, sound, pause, keyboard, money, hangar, copter, fires, tanker, reds, redsView, room, mates, duel, guard, raid, net, shop, airport, landing, views, restart };
 })();

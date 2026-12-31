@@ -165,7 +165,7 @@
   #shop-weapons[hidden] { display: none; }
   #shop .about { font-size: 14px; color: #c9d6e0; margin-bottom: 8px; }
   #shop .extra { margin-top: 6px; background: rgba(255, 255, 255, .16); color: #fff; }
-  body:not(.flares) .flares-only, body:not(.has-special) .special-only { display: none; }
+  body:not(.flares) .flares-only, body:not(.has-special) .special-only, body:not(.abroad) .abroad-only { display: none; }
   #sight { position: fixed; left: -15px; top: -15px; width: 30px; height: 30px; pointer-events: none; }
   #sight::before { content: ''; position: absolute; inset: 3px; box-sizing: border-box; border: 2px solid rgba(255, 210, 26, .8); transform: rotate(45deg) scale(1.25); transition: transform .15s; }
   #sight.exact::before { border-color: #ff5a3c; transform: rotate(45deg) scale(.95); }
@@ -199,6 +199,9 @@
   #boss[data-state=warn] i { background: #ffb02a; } #boss[data-state=warn] s { display: none; }
   .boss #battle, .boss #language { display: none; }
   #marks .gold i { border-width: 0 10px 16px; left: -10px; border-bottom-color: #ffd21a; }
+  #marks .chance i { border-width: 0 10px 16px; left: -10px; border-bottom-color: #ff8f1f; }
+  #marks .chance.edge i { border-width: 0 13px 24px; left: -13px; }
+  #marks .chance span { color: #2a1200; background: rgba(255, 158, 60, .95); }
   #marks .gold.edge i { border-width: 0 13px 24px; left: -13px; }
   #marks .gold span { color: #241a00; background: rgba(255, 205, 40, .94); }
   /* The attack on the enemy land (see enemy.js) */
@@ -210,21 +213,23 @@
   #voyage b { font-size: 46px; } #voyage small { font-size: 15px; opacity: .8; }
   #targets { position: fixed; top: 146px; right: 16px; width: 236px; padding: 9px 12px; border-radius: 6px; pointer-events: none; font: 14px/1.5 Arial, sans-serif; color: #fff; background: rgba(40, 14, 14, .72); border: 1px solid rgba(255, 210, 26, .5); }
   #targets b { color: #ffd21a; } #targets p { display: flex; justify-content: space-between; gap: 8px; margin: 0; } #targets em { font-style: normal; font-variant-numeric: tabular-nums; }
+  #targets .free, #targets .free ~ p { color: #2ff3e0; } #targets .late { color: #ff8a5c; font-weight: bold; } #targets p:last-child { margin-top: 5px; padding-top: 5px; border-top: 1px solid rgba(255, 255, 255, .25); }
   #targets .done { color: #7ff0a0; } #targets .shut { opacity: .55; }
   #medal { position: fixed; z-index: 30; left: 50%; top: 20%; transform: translateX(-50%); display: grid; justify-items: center; gap: 6px; padding: 22px 40px; border-radius: 12px; text-align: center; pointer-events: none; font: 18px/1.4 Arial, sans-serif; color: #fff; background: rgba(20, 24, 34, .9); border: 2px solid #ffd21a; }
   #medal svg { width: 100px; } #medal b { font-size: 28px; color: #ffd21a; } #medal em { font-style: normal; font-weight: bold; }
   #missions { position: fixed; top: 146px; right: 16px; width: 236px; pointer-events: none; font: 13px/1.35 Arial, sans-serif; color: #fff; }
-  #missions section { display: grid; grid-template-columns: 34px 1fr auto; column-gap: 8px; align-items: center; margin-bottom: 7px; padding: 7px 10px 8px; border-radius: 6px; background: rgba(40, 30, 5, .78); border: 1px solid rgba(255, 210, 26, .55); }
-  #missions svg { grid-row: 1 / 3; width: 32px; height: 32px; fill: #ffd21a; }
-  #missions em { font-style: normal; font-weight: bold; color: #ffd21a; font-size: 15px; }
-  #missions span { grid-column: 2 / -1; opacity: .92; }
-  #missions u { grid-column: 1 / -1; height: 4px; margin-top: 5px; border-radius: 2px; background: rgba(255, 255, 255, .2); overflow: hidden; }
-  #missions i { display: block; height: 100%; background: #ffd21a; transform-origin: right; }
-  .ltr #missions i { transform-origin: left; }
-  #missions [data-state=low] i { background: #ff5a42; }
-  #missions [data-state=won] { background: rgba(16, 92, 44, .9); border-color: #6ff09a; }
-  #missions [data-state=lost] { background: rgba(80, 20, 16, .85); border-color: #ff8a7a; }
-  @media (max-width: 780px), (max-height: 560px) { #missions { width: 176px; } #missions span { display: none; } }
+  #chances { position: fixed; top: 146px; right: 270px; width: 236px; pointer-events: none; font: 13px/1.35 Arial, sans-serif; color: #fff; }
+  .cards section { display: grid; grid-template-columns: 34px 1fr auto; column-gap: 8px; align-items: center; margin-bottom: 7px; padding: 7px 10px 8px; border-radius: 6px; background: rgba(40, 30, 5, .78); border: 1px solid rgba(255, 210, 26, .55); }
+  .cards svg { grid-row: 1 / 3; width: 32px; height: 32px; fill: #ffd21a; }
+  .cards em { font-style: normal; font-weight: bold; color: #ffd21a; font-size: 15px; }
+  .cards span { grid-column: 2 / -1; opacity: .92; }
+  .cards u { grid-column: 1 / -1; height: 4px; margin-top: 5px; border-radius: 2px; background: rgba(255, 255, 255, .2); overflow: hidden; }
+  .cards i { display: block; height: 100%; background: #ffd21a; transform-origin: right; }
+  .ltr .cards i { transform-origin: left; }
+  .cards [data-state=low] i { background: #ff5a42; }
+  .cards [data-state=won] { background: rgba(16, 92, 44, .9); border-color: #6ff09a; }
+  .cards [data-state=lost] { background: rgba(80, 20, 16, .85); border-color: #ff8a7a; }
+  @media (max-width: 780px), (max-height: 560px) { #missions, #chances { width: 176px; } .cards span { display: none; } }
   #marks .crate span { color: #111; background: rgba(255, 210, 26, .92); }
   #marks .crate i { border-bottom-color: #ffd21a; }
   #marks .crate[data-kind='1'] span { background: rgba(59, 227, 111, .92); }
@@ -285,6 +290,19 @@
   #crew li, #friends li { display: flex; align-items: center; gap: 7px; }
   #crew li i, #friends li i { flex: none; width: 10px; height: 10px; border-radius: 50%; }
   #crew li b { font-weight: normal; }
+  li.talking i { box-shadow: 0 0 0 3px rgba(130, 255, 160, .55), 0 0 10px 3px #6fff9a; }
+  li.talking b { color: #8dffb0; }
+  li.talking b::after { content: ' ((•))'; font-size: 11px; }
+  #voice { position: fixed; z-index: 30; top: 16px; right: 130px; max-width: 190px; padding: 6px 12px; border-radius: 6px; background: rgba(10, 25, 40, .74); color: #fff; font: 13px/1.35 Arial, sans-serif; pointer-events: none; display: flex; align-items: center; gap: 8px; }
+  #voice[hidden], #pause-voice[hidden] { display: none; }
+  #friends #voice { position: static; max-width: none; margin: 10px 0; font-size: 15px; }
+  @media (max-width: 780px) { #voice { top: 130px; right: 16px; } }
+  #voice i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: #7d8c99; }
+  #voice[data-state=talk], #voice[data-state=open] { background: rgba(14, 104, 48, .92); }
+  #voice[data-state=talk] i, #voice[data-state=open] i { background: #7dffa2; box-shadow: 0 0 8px 2px #7dffa2; }
+  #voice[data-state=open] { outline: 2px solid #ffd21a; }
+  #voice[data-state=ask] { background: rgba(120, 84, 0, .92); }
+  body:not(.together) .together-only { display: none; }
   #crew li span, #friends li span { color: #b8c6d2; font-size: 13px; }
   #names { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
   #names div { position: absolute; left: 0; top: 0; width: 0; height: 0; }
@@ -392,6 +410,9 @@
     <b class="gunship-only">C</b><span class="gunship-only">מטח של 8 רקטות</span>
     <b class="flares-only">X (לחיצה קצרה)</b><span class="flares-only">נורים נגד טילים</span>
     <b class="special-only">Z</b><span class="special-only">נשק מיוחד</span>
+    <b class="abroad-only">H</b><span class="abroad-only">קריאה למטוס תדלוק</span>
+    <b class="together-only">N</b><span class="together-only">לדבר עם החברים (להחזיק)</span>
+    <b class="together-only">L</b><span class="together-only">מיקרופון פתוח / סגור</span>
     <b>J</b><span>שיבוש ציידים וטילים</span>
     <b>G</b><span>גלגלים</span>
     <b>E</b><span>חנות ומטוסים</span>
@@ -522,12 +543,14 @@
   <script src="beirut.js"></script>
   <script src="land.js"></script>
   <script src="enemy.js"></script>
+  <script src="chances.js"></script>
   <script src="arsenal.js"></script>
   <script src="hangar.js"></script>
   <script src="shop.js"></script>
   <script src="pause.js"></script>
   <script src="net.js"></script>
   <script src="room.js"></script>
+  <script src="voice.js"></script>
   <script src="mates.js"></script>
   <script src="duel.js"></script>
   <script src="raid.js"></script>

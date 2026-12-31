@@ -255,7 +255,7 @@ window.createLanding = function createLanding(parts) {
       if (fuel >= low) warned = 1;
     } else if (fuel <= 0) { if (warned > 0 || grounded) say(grounded && flight.speed < 0.5 ? TEXT.stuck : fly.heli ? TEXT.emptyHeli : TEXT.empty, 6); warned = 0; }
     else if (fuel <= critical && warned > critical) { warned = critical; say(TEXT.critical, 4); }
-    else if (fuel <= low && warned > low) { warned = low; say(TEXT.low, 5); }
+    else if (fuel <= low && warned > low) { warned = low; say(parts.hint?.() || TEXT.low, 5); }
     else if (!wanted && !grounded && left <= 0 && plane.position.y < 120 && kmh(flight.speed) < SETTINGS.gear.fastest) {
       // Coming in to land with the wheels still inside.
       forward.set(0, 0, -1).applyQuaternion(plane.quaternion);

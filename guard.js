@@ -5,7 +5,7 @@
 // The attack on the enemy land (see enemy.js) is the same team, with other rules: attack is true.
 window.createGuard = function createGuard(parts) {
   'use strict';
-  const { net, room, mates, plane, flight, hangar, gun, missiles, sound, landing, money, reds, raid, armada, missions, tracers, settle, crash, restart, enemy } = parts;
+  const { chances, net, room, mates, plane, flight, hangar, gun, missiles, sound, landing, money, reds, raid, armada, missions, tracers, settle, crash, restart, enemy } = parts;
 
   // ---------- All settings ----------
   const SETTINGS = {
@@ -90,7 +90,7 @@ window.createGuard = function createGuard(parts) {
     if (!on) return null;
     const say = { r: round, f: now() - shotAt < 0.35 ? 1 : 0, x: line(room.id).falls };
     if (!host) say.u = { ...reds.claims(), d: raid.claims() };
-    else if (now() - toldAt > SETTINGS.news) { toldAt = now(); if (attack) say.h = enemy.pack(); else { say.s = reds.pack(); say.a = raid.pack(); say.w = armada.pack(); say.m = missions.pack(); } say.e = parts.bosses().pack(); say.k = packed(); }
+    else if (now() - toldAt > SETTINGS.news) { toldAt = now(); if (attack) { say.h = enemy.pack(); say.cv = chances.pack(); } else { say.s = reds.pack(); say.a = raid.pack(); say.w = armada.pack(); say.m = missions.pack(); } say.e = parts.bosses().pack(); say.k = packed(); }
     return say;
   }
   function heard(d, id) {
@@ -109,7 +109,7 @@ window.createGuard = function createGuard(parts) {
       seen.set(id, before);
       if (host && Array.isArray(d.u.d)) for (const drone of d.u.d.slice(0, 20)) if (raid.stopped(drone)) one.drones++;
     }
-    if (attack && d.h && id === room.host && !host) { ticked = now(); enemy.unpack(d.h); parts.bosses().unpack(d.e); learn(d.k); }
+    if (attack && d.h && id === room.host && !host) { ticked = now(); enemy.unpack(d.h); chances.unpack(d.cv); parts.bosses().unpack(d.e); learn(d.k); }
     if (d.s && !attack && id === room.host && !host) { if (reds.unpack(d.s)) ticked = now(); raid.unpack(d.a); armada.unpack(d.w); missions.unpack(d.m); parts.bosses().unpack(d.e); learn(d.k); }
   }
   // A friend fires a missile: here it is only drawn.
@@ -128,7 +128,7 @@ window.createGuard = function createGuard(parts) {
 
   // ---------- Every frame ----------
   function step(dt) {
-    if (attack) { const d = Math.min(dt, 2); parts.bosses().update(d); enemy.update(d); return; }
+    if (attack) { const d = Math.min(dt, 2); parts.bosses().update(d); enemy.update(d); chances.update(d); return; }
     for (let rest = Math.min(dt, 2); rest > 1e-6; rest -= 0.05) reds.update(Math.min(rest, 0.05)); raid.update(Math.min(dt, 2), host); if (!parts.bosses().on || !host) armada.update(Math.min(dt, 2)); parts.bosses().update(Math.min(dt, 2)); missions.update(Math.min(dt, 2));
   }
   function lead() {                                                  // did the attack pass to me, or away from me?

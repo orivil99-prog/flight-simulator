@@ -176,7 +176,7 @@ window.createRoom = function createRoom(parts) {
   function rows(parent, more) {
     parent.replaceChildren(...ids().map((who) => {
       const row = document.createElement('li'), dot = document.createElement('i'), name = document.createElement('b'), words = document.createElement('span');
-      dot.style.background = color(who); name.textContent = nameOf(who); words.textContent = more(who);
+      row.dataset.who = who; dot.style.background = color(who); name.textContent = nameOf(who); words.textContent = more(who);
       row.append(dot, name, words); return row;
     }));
   }

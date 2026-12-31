@@ -160,7 +160,7 @@ window.createMissions = function createMissions(parts) {
   function clear() { clearAll(); wait = SETTINGS.first; streak = 0; for (const one of signs) one.hide(); }
 
   // ---------- The cards and the signs ----------
-  const holder = document.createElement('div'); holder.id = 'missions'; holder.dir = language.dir; document.body.append(holder);
+  const holder = document.createElement('div'); holder.id = 'missions'; holder.className = 'cards'; holder.dir = language.dir; document.body.append(holder);
   const PICTURES = {
     ace: '<path d="M12 2l2 7 8 5v2l-8-2-1 5 3 2v1l-4-1-4 1v-1l3-2-1-5-8 2v-2l8-5z"/>', chief: '<path d="M12 2l2 8 8 4v2l-8-1v5l2 2h-8l2-2v-5l-8 1v-2l8-4z"/>', spy: '<path d="M12 5l10 9-1 2-7-2-2 2-2-2-7 2-1-2z"/>', ammo: '<path d="M2 14h20l-3 6H5zM5 8h4v5H5zm5 0h4v5h-4zm6-4h3v9h-3z"/>',
     pirate: '<path d="M3 16h18l-3 5H6zM11 3h1v12h-1zM12 4l7 3-7 4z"/>', guard: '<path d="M12 2l9 3v7c0 5-4 8-9 10-5-2-9-5-9-10V5z"/>', kills: '<path d="M12 2a10 10 0 100 20 10 10 0 000-20zm0 3a7 7 0 110 14 7 7 0 010-14zm0 4a3 3 0 100 6 3 3 0 000-6z"/>', gate: '<path d="M3 2h18v20h-5V9H8v13H3z"/>', crate: '<path d="M4 9a8 7 0 0116 0l-6 5h-4zM8 15h8v7H8z"/>'
