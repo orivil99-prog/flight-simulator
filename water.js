@@ -232,7 +232,7 @@ window.createWater = function createWater(renderer, scene, atmosphere, materials
       float surfaceRoughness = 1.0;`,
     rough: 'roughnessFactor = surfaceRoughness;',
     normal: 'normal = normalize((viewMatrix * vec4(slope.x * 0.3, 1.0, slope.y * 0.3, 0.0)).xyz);',
-    skyLight: `vec3(${atmosphere.skyLight.map((v) => f(v * 1.2)).join(', ')})`,
+    skyLight: '(skyGlow * 1.2)',
     // Runs after the light was computed for a white surface (diffuseColor is white).
     finish: `
       {

@@ -102,7 +102,7 @@ window.createThreat = function createThreat(parts) {
   // ---------- Being hit ----------
   function hurt(points, place, who) {
     if (!on() || flight.crashed || points <= 0 || safe()) return;
-    health -= points * hard('hurts') * hangar.armor * (unarmed() ? SETTINGS.weak : 1); hurtAt = clock; healed = false; seenFrom(place);
+    health -= (parts.ops?.() ? parts.ops().shield(points * hard('hurts')) : points * hard('hurts')) * hangar.armor * (unarmed() ? SETTINGS.weak : 1); hurtAt = clock; healed = false; seenFrom(place);
     explosion.chip(plane.position, push.copy(velocity), true); speed.jolt(points > 10 ? 0.9 : 0.3); sound.play('hit', { onScreen: true, rate: 0.9 + Math.random() * 0.2, loud: points > 10 ? 1.3 : 1 });
     if (health <= 0) { health = 0; crash(false, TEXT.by[who]); }
   }

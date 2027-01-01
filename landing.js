@@ -27,6 +27,7 @@ window.createLanding = function createLanding(parts) {
   let level = 0, ship = null, wire = 0, launch = 0, armed = false, bolter = false, aboard = false;   // aboard: the last roll was on a deck
   function under() {
     ship = fleet.deck(plane.position); level = ship ? fleet.SETTINGS.high : 0;
+    const field = !ship && fly.heli && parts.field?.(plane.position.x, plane.position.z); if (field) { level = field.y; return 'field'; }   // where the commandos get out (see ops.js)
     return ship ? 'deck' : airport.under(plane.position.x, plane.position.z);
   }
   const standing = (place) => place === 'runway' || place === 'paved' || place === 'deck';
@@ -243,7 +244,7 @@ window.createLanding = function createLanding(parts) {
 
     const { low, critical, fill } = SETTINGS.fuel, place = under();
     busy = poured > 0 && poured-- > 0;
-    if (grounded && flight.speed < 0.5 && (standing(place) || (place && fly.heli))) {
+    if (grounded && flight.speed < 0.5 && (standing(place) || (place && place !== 'field' && fly.heli))) {
       const loading = gun.rearm(dt), wet = water.rearm(dt), rearming = missiles.rearm(dt) || loading || wet;
       if (fuel < 0.99 || rearming) {
         const { stock, SETTINGS: { stock: most } } = missiles;
@@ -310,7 +311,7 @@ window.createLanding = function createLanding(parts) {
 
   // Another plane now stands here (see hangar.js).
   function changed() { under(); aboard = level > 0; wire = launch = 0; armed = bolter = false; heading = euler.setFromQuaternion(plane.quaternion, 'YXZ').y; squash = press = hop = rise = 0; gear.pose(1, 0, 0, 0); plane.position.y = level + SETTINGS.gear.rest; lesson = ship ? '' : 'start'; }
-  const parked = () => { if (!grounded || flight.speed >= 0.5 || flight.crashed || wire || launch) return false; const place = under(); return standing(place) || (!!fly.heli && !!place); };
+  const parked = () => { if (!grounded || flight.speed >= 0.5 || flight.crashed || wire || launch) return false; const place = under(); return standing(place) || (!!fly.heli && !!place && place !== 'field'); };
   return {
     get parked() { return parked(); }, get sink() { return sinkBefore; }, changed, silhouette, pour, under, get level() { under(); return level; }, get ship() { under(); return ship; }, get wire() { return wire; }, get launching() { return launch; },
     SETTINGS, TEXT, reset, park, toggleGear, burn, airSpeed, cushion, floor, touch, roll, stand, lift, update, say, gearState,

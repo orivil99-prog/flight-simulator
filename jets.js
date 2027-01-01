@@ -28,6 +28,11 @@ window.createJets = function createJets(tools, SHAPES, BUILD) {
       body: [[-8, 0.02, 0.01, 0], [-7, 0.44, 0.27, 0], [-5.4, 0.95, 0.62, 0.05], [-3.4, 1.5, 0.86, 0.06], [-1, 1.9, 0.8, 0], [3, 1.95, 0.68, 0], [5.6, 1.7, 0.44, 0], [6.7, 1.5, 0.24, 0]],
       wings: [[[0, -4.4, 10.4, 0.03], [1.7, -2.6, 8.3, 0.035], [5.8, 2.5, 2.7, 0.035], [6.2, 3.3, 1.35, 0.03], [6.3, 3.7, 0.6, 0.01]], [[1.2, 5.0, 3.0, 0.04], [3.9, 6.8, 1.6, 0.035], [4.15, 7.3, 0.8, 0.02]]], glass: [-4.5, 0.5, 1.55]
     },
+    falcon: {
+      colors: ['#d8b27a', '#7a4a26'], span: 14.2, long: 16.4,
+      body: [[-8.6, 0.01, 0.01, -0.12], [-8.2, 0.13, 0.12, -0.1], [-6.9, 0.42, 0.42, -0.02], [-5.2, 0.68, 0.74, 0.07], [-3.2, 0.98, 0.84, 0.1], [0, 1.35, 0.6, 0.05], [3.6, 1.45, 0.5, 0], [6.2, 1.25, 0.34, 0], [7.4, 0.95, 0.13, 0]],
+      wings: [[[0, -0.6, 6.4, 0.045], [1.5, 0.4, 5.0, 0.045], [5.2, -1.7, 3.0, 0.035], [6.7, -2.7, 2.0, 0.025], [7.1, -2.75, 1.2, 0.01]], [[0.6, -5.0, 2.1, 0.045], [2.7, -3.9, 1.2, 0.035], [3.0, -3.5, 0.6, 0.01]], [[1.1, 5.0, 2.6, 0.045], [3.5, 6.9, 1.3, 0.035], [3.7, 7.3, 0.7, 0.01]]], glass: [-4.8, 0.5, 1.8]
+    },
     phoenix: {
       colors: ['#f3ead6', '#e8a81c'], span: 13.4, long: 16,
       body: [[-8.2, 0.01, 0.01, -0.1], [-7.8, 0.13, 0.12, -0.08], [-6.4, 0.42, 0.42, 0], [-4.8, 0.66, 0.72, 0.08], [-3, 0.92, 0.82, 0.1], [0, 1.25, 0.62, 0.05], [4, 1.4, 0.5, 0], [6.4, 1.25, 0.34, 0], [7.4, 1.0, 0.14, 0]],
@@ -187,6 +192,33 @@ window.createJets = function createJets(tools, SHAPES, BUILD) {
     const seat = [0.5, 0.74, 1.9], frame = standard(NIGHT, 0.4); pilot(group, 0.92, -4.5, 0xe8a81c); glass(group, 0.5, -4.35, seat); bow(group, 0.5, -4.35, -5.35, seat, frame, 0.035); bow(group, 0.5, -4.35, -3.4, seat, frame, 0.03);
     put(group, new THREE.CylinderGeometry(0.01, 0.03, 1.1, 10).rotateX(-Math.PI / 2), standard(0xe8a81c, 0.25, 0.9), 0, -0.1, -8.6);
     return { gear: createGear(group, size, { hinge: -0.3, thick: 1.2, nose: { z: -4.2, r: 0.29, wide: 0.21 }, main: { x: 1.9, r: 0.43, wide: 0.29 }, doors: [[0.2, -0.6, -3.9, 1.1, 0.32], [0.6, -0.75, size.mainAt, 1.0, 0.38]] }) };
+  };
+
+  // ---------- The desert falcon: the prize for the missile base. The colours of sand, and wings that point forward ----------
+  BUILD.falcon = (group, createGear, size) => {
+    const black = darkness(), { body: table, wings: [main, front, tail] } = SHAPES.falcon, SANDY = '#d8b27a', BROWN = '#7a4a26', CREAM = '#efdcb8', RUST = '#b4552a', NIGHT = '#241a14';
+    const blot = (s, x, y, r, color, seed) => { const points = []; for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, k = r * (0.75 + 0.3 * Math.sin(a * 3 + seed) + 0.16 * Math.sin(a * 5 + seed * 2)); points.push([x + Math.cos(a) * k * 0.7, y + Math.sin(a) * k * 1.5]); } s.shape(points, color); };
+    body(group, table, { n: 2.3, around: 5.8, pixels: 125, base: SANDY }, (s) => {
+      const { width, top, y, shape } = s; [[0.25, -4.6, 0.6], [0.7, -2.6, 0.7], [0.36, -0.4, 0.8], [0.62, 1.8, 0.8], [0.3, 4.2, 0.7], [0.75, 5.4, 0.6]].forEach(([u, z, r], i) => blot(s, width * u, y(z), r, i % 2 ? RUST : BROWN, i * 2.1));
+      shape([[0, 0], [width, 0], [width, y(-7.3)], [0, y(-7.3)]], NIGHT); shape([[top - 0.42, y(-7.3)], [top + 0.42, y(-7.3)], [top + 0.52, y(-5.8)], [top - 0.52, y(-5.8)]], NIGHT);
+      for (const side of [-1, 1]) { shape([[top + side * 1.0, y(-5.9)], [top + side * 1.5, y(-5.5)], [top + side * 1.35, y(-4.7)], [top + side * 1.0, y(-5.1)]], CREAM); s.seam([[top + side * 0.6, y(-3.4)], [top + side * 0.6, y(6)]]); }     // the eye of the bird
+      bands(s, [-6.9, -5.4, -3, -1, 1, 3, 5]);
+    });
+    wing(group, main, { pixels: 105, base: SANDY, y: -0.03, ribs: 8 }, (s) => {
+      for (const side of [-1, 1]) { [[2.2, 2.6, 0.8], [3.7, 0.6, 0.9], [5.3, -0.4, 0.6]].forEach(([x, z, r], i) => blot(s, s.at(side * x), s.z(z), r, i % 2 ? RUST : BROWN, i + side));
+        for (let x = 5.2; x < 7; x += 0.45) { const [a, b] = s.edge(s.at(side * Math.min(x, 7))), [c, d] = s.edge(s.at(side * Math.min(x + 0.3, 7.05))); s.shape([[s.at(side * Math.min(x, 7)), a], [s.at(side * Math.min(x + 0.3, 7.05)), c], [s.at(side * Math.min(x + 0.3, 7.05)), d], [s.at(side * Math.min(x, 7)), b]], NIGHT); }      // dark feathers at the tips
+        const x = s.at(side * 3.0), y = s.z(3.6); circle(s, x, y, 0.46, CREAM); circle(s, x, y, 0.32, RUST); circle(s, x, y, 0.15, CREAM); }
+    });
+    for (const [table2, y] of [[front, 0.22], [tail, -0.02]]) wing(group, table2, { pixels: 115, base: SANDY, y, ribs: 3 }, (s) => { for (const side of [-1, 1]) s.shape([[s.at(side * 2.3), 0], [s.at(side * 3.0), 0], [s.at(side * 3.0), s.height], [s.at(side * 2.3), s.height]], BROWN); });
+    for (const side of [-1, 1]) {
+      wing(group, [[0, 3.0, 3.8, 0.05], [2.3, 5.4, 2.0, 0.04], [2.9, 6.4, 1.1, 0.02]], { pixels: 120, base: SANDY, vertical: true, x: side * 1.2, y: 0.22, tilt: -side * 0.36, ribs: 3 }, (s) => { blot(s, 0.9, s.height * 0.5, 0.6, BROWN, side); s.shape([[2.2, 0], [3, 0], [3, s.height], [2.2, s.height]], RUST); });
+      body(group, [[-2.8, 0.46, 0.5, -0.1], [-2.3, 0.54, 0.57, -0.08], [1, 0.64, 0.58, -0.04], [5, 0.64, 0.56, 0], [7, 0.56, 0.54, 0]], { n: 4, around: 3.1, pixels: 100, base: SANDY, x: side * 1.0, y: -0.27, ease: 1 }, (s) => { s.shape([[0, 0], [s.width, 0], [s.width, 0.2], [0, 0.2]], BROWN); s.shape([[0, 8.4], [s.width, 8.4], [s.width, s.height], [0, s.height]], NIGHT); for (const v of [1.8, 3.8, 5.8]) s.seam([[0, v], [s.width, v]]); });
+      put(group, new THREE.PlaneGeometry(0.74, 0.82).rotateY(Math.PI), black, side * 1.0, -0.37, -2.82); nozzle(group, side * 1.0, -0.22, 7.0, 0.56);
+      missile(group, side * 2.5, -0.5, 1.6, RUST, 1.15, 0.3); missile(group, side * 4.0, -0.42, 0.7, CREAM, 1, 0.24);
+    }
+    const seat = [0.5, 0.74, 1.85], frame = standard(NIGHT, 0.4); pilot(group, 0.92, -4.9, 0xb4552a); glass(group, 0.5, -4.75, seat); bow(group, 0.5, -4.75, -5.7, seat, frame, 0.035); bow(group, 0.5, -4.75, -3.85, seat, frame, 0.03);
+    put(group, new THREE.CylinderGeometry(0.01, 0.03, 1.1, 10).rotateX(-Math.PI / 2), standard(0x3a2c22, 0.3, 0.8), 0, -0.12, -9);
+    return { gear: createGear(group, size, { hinge: -0.3, thick: 1.2, nose: { z: -4.5, r: 0.29, wide: 0.21 }, main: { x: 1.95, r: 0.43, wide: 0.29 }, doors: [[0.2, -0.62, -4.2, 1.1, 0.32], [0.62, -0.77, size.mainAt, 1.0, 0.38]] }) };
   };
 
   // ---------- The heavy fighter: two engines, two seats, and wings that open and fold ----------

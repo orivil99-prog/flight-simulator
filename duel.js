@@ -136,6 +136,7 @@ window.createDuel = function createDuel(parts) {
   // ---------- What a friend tells about the battle (it comes with his place) ----------
   function heard(d, id) {
     if (d.r !== round || (!on && now() - ended > 2)) return;
+    if (id === room.host) parts.night.unpack(d.n);
     const one = record(id), before = { deaths: one.deaths, killed: one.killed };
     one.deaths = Math.max(one.deaths, count(d.x)); one.killed = numbers(d.k);
     for (const who in one.killed) one.killed[who] = Math.max(one.killed[who], before.killed[who] || 0);
@@ -155,7 +156,7 @@ window.createDuel = function createDuel(parts) {
     hurt(Math.max(0, hits[0] - old[0]) * SETTINGS.bullet + Math.max(0, (hits[1] || 0) - (old[1] || 0)) * SETTINGS.missile, id);
   }
   // What I tell.
-  const news = () => (on ? { r: round, l: Math.ceil(health), b: shield > 0 ? 1 : 0, f: firing ? 1 : 0, h: dealt, k: mine().killed, x: mine().deaths } : null);
+  const news = () => (on ? { r: round, l: Math.ceil(health), b: shield > 0 ? 1 : 0, f: firing ? 1 : 0, h: dealt, k: mine().killed, x: mine().deaths, ...(room.host === room.id ? { n: parts.night.pack() } : null) } : null);
 
   // ---------- Every frame ----------
   // His bullets are only drawn here: his own browser decides what they hit.

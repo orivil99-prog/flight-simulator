@@ -5,7 +5,7 @@
 // The attack on the enemy land (see enemy.js) is the same team, with other rules: attack is true.
 window.createGuard = function createGuard(parts) {
   'use strict';
-  const { chances, net, room, mates, plane, flight, hangar, gun, missiles, sound, landing, money, reds, raid, armada, missions, tracers, settle, crash, restart, enemy } = parts;
+  const { chances, ops, net, room, mates, plane, flight, hangar, gun, missiles, sound, landing, money, reds, raid, armada, missions, tracers, settle, crash, restart, enemy } = parts;
 
   // ---------- All settings ----------
   const SETTINGS = {
@@ -39,12 +39,12 @@ window.createGuard = function createGuard(parts) {
 
   function begin(theRound, _, old) {
     on = first = true; round = theRound; ended = null; dead = 0; tally = new Map(); seen = new Map(); toldAt = -1e6; ticked = now(); shots = gun.shots; shotAt = -1e6;
-    fell5 = false; attack = room.game === 'attack'; done = now(); reds.jump(0); raid.clear(); reds.busy = () => on && !attack && raid.busy;
+    fell5 = false; attack = room.game === 'attack' || room.game === 'desert'; done = now(); reds.jump(0); raid.clear(); reds.busy = () => on && !attack && raid.busy;
     learn(old && old.t); for (const id of room.ids()) line(id);
     host = running();
     reds.share(host ? 'host' : 'guest', { extra: room.ids().length - 1, quiet: SETTINGS.quiet });
     if (host) reds.wait = SETTINGS.first;
-    if (attack) { enemy.begin(host, room.ids().length - 1); if (old && old.h) enemy.unpack(old.h); }
+    if (attack) { enemy.begin(host, room.ids().length - 1, room.game === 'desert' ? 'desert' : 'beirut'); if (old && old.h) enemy.unpack(old.h); }
     show();
   }
   const hello = () => { greet = 0.3; };
@@ -90,7 +90,7 @@ window.createGuard = function createGuard(parts) {
     if (!on) return null;
     const say = { r: round, f: now() - shotAt < 0.35 ? 1 : 0, x: line(room.id).falls };
     if (!host) say.u = { ...reds.claims(), d: raid.claims() };
-    else if (now() - toldAt > SETTINGS.news) { toldAt = now(); if (attack) { say.h = enemy.pack(); say.cv = chances.pack(); } else { say.s = reds.pack(); say.a = raid.pack(); say.w = armada.pack(); say.m = missions.pack(); } say.e = parts.bosses().pack(); say.k = packed(); }
+    else if (now() - toldAt > SETTINGS.news) { toldAt = now(); if (attack) { say.h = enemy.pack(); say.cv = chances.pack(); say.op = ops.pack(); } else { say.s = reds.pack(); say.a = raid.pack(); say.w = armada.pack(); say.m = missions.pack(); say.bo = parts.beach.pack(); } say.e = parts.bosses().pack(); say.n = parts.night.pack(); say.k = packed(); }
     return say;
   }
   function heard(d, id) {
@@ -109,8 +109,9 @@ window.createGuard = function createGuard(parts) {
       seen.set(id, before);
       if (host && Array.isArray(d.u.d)) for (const drone of d.u.d.slice(0, 20)) if (raid.stopped(drone)) one.drones++;
     }
-    if (attack && d.h && id === room.host && !host) { ticked = now(); enemy.unpack(d.h); chances.unpack(d.cv); parts.bosses().unpack(d.e); learn(d.k); }
-    if (d.s && !attack && id === room.host && !host) { if (reds.unpack(d.s)) ticked = now(); raid.unpack(d.a); armada.unpack(d.w); missions.unpack(d.m); parts.bosses().unpack(d.e); learn(d.k); }
+    if (id === room.host && !host) parts.night.unpack(d.n);
+    if (attack && d.h && id === room.host && !host) { ticked = now(); enemy.unpack(d.h); chances.unpack(d.cv); ops.unpack(d.op); parts.bosses().unpack(d.e); learn(d.k); }
+    if (d.s && !attack && id === room.host && !host) { if (reds.unpack(d.s)) ticked = now(); raid.unpack(d.a); armada.unpack(d.w); missions.unpack(d.m); parts.beach.unpack(d.bo); parts.bosses().unpack(d.e); learn(d.k); }
   }
   // A friend fires a missile: here it is only drawn.
   function launched(target) {
@@ -128,7 +129,7 @@ window.createGuard = function createGuard(parts) {
 
   // ---------- Every frame ----------
   function step(dt) {
-    if (attack) { const d = Math.min(dt, 2); parts.bosses().update(d); enemy.update(d); chances.update(d); return; }
+    if (attack) { const d = Math.min(dt, 2); parts.bosses().update(d); enemy.update(d); chances.update(d); ops.update(d); return; }
     for (let rest = Math.min(dt, 2); rest > 1e-6; rest -= 0.05) reds.update(Math.min(rest, 0.05)); raid.update(Math.min(dt, 2), host); if (!parts.bosses().on || !host) armada.update(Math.min(dt, 2)); parts.bosses().update(Math.min(dt, 2)); missions.update(Math.min(dt, 2));
   }
   function lead() {                                                  // did the attack pass to me, or away from me?
@@ -176,7 +177,7 @@ window.createGuard = function createGuard(parts) {
   const past = () => ({ t: packed(), e: ended && [ended.won ? 1 : 0, ended.wave, ended.through], ...(on && attack ? { h: enemy.pack() } : null) });
   function learnAll(d) {
     if (!d || typeof d !== 'object') return;
-    learn(d.t); if (Array.isArray(d.e)) ended = { won: !!d.e[0], wave: count(d.e[1]), through: count(d.e[2]), attack: room.game === 'attack' };
+    learn(d.t); if (Array.isArray(d.e)) ended = { won: !!d.e[0], wave: count(d.e[1]), through: count(d.e[2]), attack: room.game !== 'guard' };
   }
   net.on('ge', (d, id) => { if (on && d.r === round && id === room.host) { if (d.s && !host) { reds.unpack(d.s); raid.unpack(d.a); } learnAll(d); finish(false); } });
   function results() {

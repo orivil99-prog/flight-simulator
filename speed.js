@@ -103,15 +103,37 @@ window.createSpeed = function createSpeed(renderer, scene, camera, parts) {
     corner: { value: new THREE.Vector3() }, across: { value: new THREE.Vector3() }, upwards: { value: new THREE.Vector3() },
     moved: { value: new THREE.Vector3() }, before: { value: new THREE.Matrix4() }, now: { value: new THREE.Matrix4() },
     near: { value: 1 }, far: { value: 1 }, height: { value: 0 }, amount: { value: 0 }, longest: { value: 0 }, calm: { value: 1 }, center: { value: 0 },
-    aim: { value: new THREE.Vector2(0.5, 0.5) }
+    aim: { value: new THREE.Vector2(0.5, 0.5) },
+    // The night glasses (see night.js). glass: 0 off, 1 on. gain, grain, edge: how bright, how much noise, how dark the rim is. hot: warm things: where on the screen (x, y), how far, how big.
+    height_: { value: 1 }, glass: { value: 0 }, gain: { value: 1 }, grain: { value: 0 }, rim: { value: 0 }, lines: { value: 0 }, tick: { value: 0 }, hots: { value: 0 }, hot: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }
   };
   const blur = new THREE.ShaderMaterial({
     depthTest: false, depthWrite: false, uniforms,
     vertexShader: 'varying vec2 vAt; void main() { vAt = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: `
       varying vec2 vAt;
-      uniform sampler2D world, depth; uniform vec2 screen, aim; uniform vec3 corner, across, upwards, moved; uniform mat4 before, now;
-      uniform float near, far, height, amount, longest, calm, center;
+      uniform sampler2D world, depth; uniform vec2 screen, aim; uniform float height_; uniform vec3 corner, across, upwards, moved; uniform mat4 before, now;
+      uniform float near, far, height, amount, longest, calm, center, glass, gain, grain, rim, lines, tick; uniform int hots; uniform vec4 hot[16];
+      float metres(vec2 at) { return near * far / (far - (far - near) * texture2D(depth, at).r); }
+      float noise_(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233)) + tick) * 43758.5453); }
+      // What the glasses show: only light and dark, many times stronger. The colour is laid over everything later.
+      vec3 glasses(vec3 color, float distance_) {
+        float light = dot(color, vec3(0.3, 0.55, 0.15));
+        light = light * gain / (1.0 + light * gain * 0.55);
+        if (lines > 0.0 && distance_ < 9000.0) {                        // the edges of things, drawn thin
+          vec2 px = 1.3 / screen; float bend = abs(metres(vAt + vec2(px.x, 0.0)) + metres(vAt - vec2(px.x, 0.0)) - 2.0 * distance_) + abs(metres(vAt + vec2(0.0, px.y)) + metres(vAt - vec2(0.0, px.y)) - 2.0 * distance_);
+          light += lines * smoothstep(0.02, 0.12, bend / distance_) * (1.0 - smoothstep(3000.0, 9000.0, distance_));
+        }
+        for (int i = 0; i < hots; i++) {                                // warm things shine
+          vec4 h = hot[i]; float size = max(h.w * height_ / h.z, 0.006), off = length((vAt - h.xy) * vec2(screen.x / screen.y, 1.0)) / size;
+          if (off < 1.0) light += step(abs(distance_ - h.z), h.w * 1.6) * 1.5 * (1.0 - 0.35 * off);
+          light += 0.10 * exp(-off * off * 0.5);
+        }
+        vec2 spot = floor(vAt * screen / 1.6);
+        light += (noise_(spot) - 0.5) * grain * (0.3 + 0.7 * sqrt(max(light, 0.0))) + step(0.9993, noise_(spot + 31.0)) * grain * 1.6;
+        light *= 1.0 - rim * smoothstep(0.42, 0.95, length((vAt - 0.5) * vec2(min(screen.x / screen.y, 1.5), 1.0)));
+        return vec3(max(light, 0.0));
+      }
       void main() {
         // Where this pixel is in the world, counted from the camera.
         vec3 way = corner + across * vAt.x + upwards * vAt.y;           // reaches 1 metre ahead
@@ -138,6 +160,7 @@ window.createSpeed = function createSpeed(renderer, scene, camera, parts) {
           }
           color /= ${SETTINGS.blur.samples}.0;
         }
+        if (glass > 0.0) color = mix(color, glasses(color, distance_), glass);
         gl_FragColor = vec4(color, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -193,7 +216,7 @@ window.createSpeed = function createSpeed(renderer, scene, camera, parts) {
     uniforms.corner.value.copy(back).negate().addScaledVector(uniforms.across.value, -0.5).addScaledVector(uniforms.upwards.value, -0.5);
     uniforms.moved.value.subVectors(view.position, oldPosition);
     uniforms.before.value.copy(oldView);
-    uniforms.screen.value.copy(size);
+    uniforms.screen.value.copy(size); uniforms.height_.value = 0.5 / tall;
     uniforms.near.value = view.near; uniforms.far.value = view.far; uniforms.height.value = Math.max(view.position.y, 0.1);
 
     // The movement of one frame, scaled to a fixed shutter time: equal at 30 and 120 FPS.
@@ -210,9 +233,10 @@ window.createSpeed = function createSpeed(renderer, scene, camera, parts) {
     renderer.setRenderTarget(null);
     renderer.render(quadScene, quadCamera);         // blurred, on the screen
     const layers = view.layers.mask, clear = renderer.autoClear;
+    const exposure = renderer.toneMappingExposure; renderer.toneMappingExposure = exposure * api.lift;
     view.layers.set(PLANE_LAYER); renderer.autoClear = false;
     renderer.render(scene, view);                   // the plane, sharp
-    view.layers.mask = layers; renderer.autoClear = clear;
+    renderer.toneMappingExposure = exposure; view.layers.mask = layers; renderer.autoClear = clear;
 
     oldPosition.copy(view.position); oldView.copy(matrix); known = true;
   }
@@ -221,5 +245,7 @@ window.createSpeed = function createSpeed(renderer, scene, camera, parts) {
 
   const jolt = (amount) => { blast = amount; };
 
-  return { wrap, SETTINGS, hideBehindWorld, jolt, placeCamera, reset, render, forget, toggleBlur, uniforms };
+  // lift: how much brighter the plane is drawn (the night glasses, see night.js)
+  const api = { lift: 1, wrap, SETTINGS, hideBehindWorld, jolt, placeCamera, reset, render, forget, toggleBlur, uniforms };
+  return api;
 };

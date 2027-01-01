@@ -29,7 +29,7 @@ window.createChances = function createChances(parts) {
     one: { lead: tr`רכב מוביל`, truck: tr`משאית צבאית`, launcher: tr`משגר טילים`, boat: tr`סירת אספקה` },
     fresh: (name) => tr`מטרה מזדמנת: ${name}`, left: (n) => tr`נשארו ${n}`, won: tr`הושמדו כולם! האויב יורה פחות לזמן מה`
   };
-  const TYPES = Object.keys(SETTINGS.kinds), FIRST = 6000000, SEA = [[[-900, 6500], [-900, 4000], [-1000, 1500], [-900, -500], [0, -1900], [1800, -2900], [3200, -3100]], [[9500, -9500], [8800, -8000], [7600, -6000], [7000, -4500], [6200, -3400]]];
+  const TYPES = Object.keys(SETTINGS.kinds), FIRST = 6000000;
   let all = [], number = 0, wait = SETTINGS.first, last = '', eased = 0; const harmed = new Map(), done = new Set();
   const spot = vector(), other = vector(), push = vector();
   const team = () => { const one = room(); return one && one.flying ? one : null; }, boss = () => !team() || !!(guard() && guard().host);
@@ -68,9 +68,9 @@ window.createChances = function createChances(parts) {
     const k = (at - way.sums[a]) / Math.max(way.sums[b] - way.sums[a], 0.001), [p, q] = [way.points[a], way.points[b]]; return out.set(p[0] + (q[0] - p[0]) * k, 0, p[1] + (q[1] - p[1]) * k);
   }
   const need = (type) => { const K = SETTINGS.kinds[type]; return K.speed * (K.drive || K.time) + 100 + K.gap * K.many[1]; };       // metres of road
-  let ways = null;
+  let ways = null, waysOf = '';
   function roads() {
-    if (ways) return ways; ways = [...land.lines.map(([, points]) => measure(points)), ...SEA.map((points) => measure(soft(points)))];
+    if (ways && waysOf === land.country) return ways; waysOf = land.country; ways = [...land.lines.map(([, points]) => measure(points)), ...land.sea.map((points) => measure(soft(points)))];
     const needs = ['convoy', 'launcher'].map((type) => [type, need(type)]);
     ways.forEach((way, n) => {
       way.starts = { convoy: [], launcher: [] }; if (n >= land.lines.length) return; let good = 0;
@@ -93,7 +93,7 @@ window.createChances = function createChances(parts) {
   function make(type) {
     const K = SETTINGS.kinds[type], list = roads(), n = land.lines.length, limit = Math.round(K.time * (threat.mode === 'hard' ? SETTINGS.hard : 1)), many = Math.min(K.many[1], K.many[0] + (team() ? team().ids().length - 1 : 0)), me = plane.position;
     if (type === 'boats') {                              // they arrive at the port at the end
-      const way = n + Math.floor(Math.random() * SEA.length); return add(number + 1, type, way, Math.round(list[way].long - K.speed * limit), 1, many, limit);
+      const way = n + Math.floor(Math.random() * land.sea.length); return add(number + 1, type, way, Math.round(list[way].long - K.speed * limit), 1, many, limit);
     }
     const places = [], long = need(type), room4 = 50 + K.gap * K.many[1];
     list.forEach((way, k) => { for (const s of way.starts[type] || []) { on(way, s + long / 2, spot); const far = Math.hypot(spot.x - me.x, spot.z - me.z); if (far > SETTINGS.far[0]) places.push({ k, s, much: far < SETTINGS.far[1] ? 1 : 1 / (1 + (far - SETTINGS.far[1]) / 400) ** 2 }); } });
@@ -142,7 +142,7 @@ window.createChances = function createChances(parts) {
   const quiet = () => !enemy.on || enemy.state !== 'here' || bosses.on || enemy.ending;
   function update(dt) {
     eased = Math.max(0, eased - dt); if (quiet()) { if (all.length) clear(); return; }
-    if (boss() && !all.some((m) => !m.over) && (team() || (!flight.crashed && !landing.grounded)) && (wait -= dt) <= 0) {
+    if (boss() && !all.some((m) => !m.over) && !parts.ops().op.phase && (team() || (!flight.crashed && !landing.grounded)) && (wait -= dt) <= 0) {
       const list = TYPES.filter((type) => type !== last); last = list[Math.floor(Math.random() * list.length)]; if (!make(last)) wait = 20;
     }
     for (const m of all) {

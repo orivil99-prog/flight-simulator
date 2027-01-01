@@ -207,7 +207,7 @@ window.createRadar = function createRadar(airport) {
     // The targets of the missions: golden diamonds (see missions.js).
     for (const one of gold) {
       const a = bearing(one.position.x, one.position.z), d = distance(one.position.x, one.position.z), r = Math.min(d / range, 1) * R, x = Math.sin(a) * r, y = -Math.cos(a) * r, s = (d > range ? 4.5 : 6) * (one.boss ? 1.7 : 1);
-      g.beginPath(); g.moveTo(x, y - s); g.lineTo(x + s, y); g.lineTo(x, y + s); g.lineTo(x - s, y); g.closePath(); g.lineWidth = 2; g.strokeStyle = one.friend ? '#2ff3e0' : 'rgba(60, 30, 0, 0.9)'; g.fillStyle = one.boss ? '#ff2a4d' : '#ffd21a'; g.stroke(); g.fill();
+      g.beginPath(); g.moveTo(x, y - s); g.lineTo(x + s, y); g.lineTo(x, y + s); g.lineTo(x - s, y); g.closePath(); g.lineWidth = 2; g.strokeStyle = one.friend ? '#2ff3e0' : 'rgba(60, 30, 0, 0.9)'; g.fillStyle = one.boss ? '#ff2a4d' : one.op ? '#3dff86' : '#ffd21a'; g.stroke(); g.fill();
     }
 
     const written = []; // drones that fly together share one number

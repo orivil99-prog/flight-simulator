@@ -137,26 +137,29 @@ window.createClouds = function createClouds(renderer, atmosphere) {
 
   // ---------- Shader code: density and light ----------
   const { sunDirection, sunColor, skyLight, SUNLIGHT } = atmosphere;
-  const vec3 = (a) => `vec3(${a.map(f).join(', ')})`;
-  const shared = { cloudMap: { value: cloudMap }, cloudDrift: { value: new THREE.Vector2() } };
-  const volumes = { puffMap: { value: puffMap }, detailMap: { value: detailMap } };
+  const shared = { cloudMap: { value: cloudMap }, cloudDrift: { value: new THREE.Vector2() }, cloudLean: { value: new THREE.Vector2() } };
+  const volumes = { puffMap: { value: puffMap }, detailMap: { value: detailMap }, cloudSun: { value: new THREE.Vector3() }, cloudSky: { value: new THREE.Vector3() }, cloudGround: { value: new THREE.Vector3() } };
+  atmosphere.follow(() => {                                          // the light changes with the hour
+    shared.cloudLean.value.set(sunDirection.x, sunDirection.z).divideScalar(Math.max(sunDirection.y, 0.12));
+    volumes.cloudSun.value.set(...sunColor).multiplyScalar(SUNLIGHT * 0.3); volumes.cloudSky.value.set(...skyLight).divideScalar(Math.PI);
+    volumes.cloudGround.value.set(...sunColor.map((v, i) => 0.3 * (v * SUNLIGHT * sunDirection.y + skyLight[i]) / Math.PI));
+  });
 
   // How much sun gets through the clouds to a point below or between them.
   const shadowGlsl = `
-    uniform sampler2D cloudMap; uniform vec2 cloudDrift;
+    uniform sampler2D cloudMap; uniform vec2 cloudDrift, cloudLean;
     float cloudShadow(vec3 p) {
-      const vec2 lean = vec2(${f(sunDirection.x / sunDirection.y)}, ${f(sunDirection.z / sunDirection.y)});
       float blocked = 0.0;
       for (int i = 0; i < 3; i++) {
         float up = ${f(BASE + 60)} + float(i) * 130.0;
         if (p.y > up) continue;
-        vec2 map = texture2D(cloudMap, (p.xz + lean * (up - p.y) - cloudDrift) / ${f(PERIOD)}).rg;
+        vec2 map = texture2D(cloudMap, (p.xz + cloudLean * (up - p.y) - cloudDrift) / ${f(PERIOD)}).rg;
         blocked += max(0.0, map.r - 0.22 - 0.25 * float(i) / map.g);
       }
       return 0.3 + 0.7 * exp(-blocked * 5.0);
     }`;
   const densityGlsl = `
-    uniform sampler3D puffMap, detailMap;
+    uniform sampler3D puffMap, detailMap; uniform vec3 cloudSun, cloudSky, cloudGround;
     // 0 = clear air, 1 = thick cloud. map = the cloud map at this place.
     float cloudDensity(vec3 p, vec4 map, float level, float detail) {
       float h = (p.y - ${f(BASE)}) / ${f(TOP - BASE)};
@@ -188,8 +191,7 @@ window.createClouds = function createClouds(renderer, atmosphere) {
       // Light scattered once, a few times and many times: each goes deeper and is more even.
       float once = 0.55 * min(forwards(toSun, 0.72), 7.0) + 0.45 * forwards(toSun, -0.2);
       float light = 0.36 * once * exp(-thick) + 0.42 * mix(1.0, once, 0.3) * exp(-thick * 0.3) + 0.24 * exp(-thick * 0.07) + 0.42 * smoothstep(0.03, 0.4, h);   // the last part: the white glow inside
-      vec3 sky = ${vec3(skyLight.map((v) => v / Math.PI))}, ground = ${vec3(sunColor.map((v, i) => 0.3 * (v * SUNLIGHT * sunDirection.y + skyLight[i]) / Math.PI))};
-      return ${vec3(sunColor.map((v) => v * SUNLIGHT * 0.30))} * light + sky * (0.9 + 0.9 * h) + ground * (0.55 - 0.35 * h);
+      return cloudSun * light + cloudSky * (0.9 + 0.9 * h) + cloudGround * (0.55 - 0.35 * h);
     }`;
 
   // ---------- Drawing the clouds into a small picture ----------

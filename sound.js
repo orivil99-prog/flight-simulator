@@ -203,6 +203,7 @@ window.createSound = function createSound(camera) {
   }
 
   // ---------- Every frame ----------
+  let calm = 1;                                                      // engines and rotors while somebody talks in the intercom: lower than everything else
   let voices = { roar: 1, whine: 1, hum: 1, pitch: 1, turbo: 1, rotor: 0, magic: 0 };
   const voice = (v) => { voices = { roar: 1, whine: 1, hum: 1, pitch: 1, turbo: 1, rotor: 0, magic: 0, ...v }; }; // every plane has its own (see hangar.js)
   let was = null, spool = 0, clock = 0, next = 0, stride = 0;
@@ -229,17 +230,17 @@ window.createSound = function createSound(camera) {
       // The sounds that never stop, only change.
       const t = context.currentTime, set = (param, value) => param.setTargetAtTime(value, t, 0.05), alive = flight.crashed ? 0 : 1, fast = min(v / 250, 1.6);
       const { roar, whine, turbine, wind, turbo, deep, wheels, motor, rotor, magic, boats } = parts, idle = min(1, spool / 0.25);
-      set(roar.g, SETTINGS.engine * voices.roar * idle * (0.35 + 0.65 * spool) * alive); set(roar.f, 160 + 900 * spool ** 1.5);
-      set(whine.g, SETTINGS.whine * voices.whine * idle * (5 - 2.5 * spool) * alive); set(whine.f, 500 + 2900 * spool);
-      set(turbine.g, SETTINGS.whine * 0.45 * voices.hum * idle * alive); set(turbine.f, (45 + 130 * spool) * voices.pitch);
-      set(wind.g, SETTINGS.wind * fast ** 1.7 * alive); set(wind.f, 350 + 1100 * fast);
+      set(roar.g, calm * SETTINGS.engine * voices.roar * idle * (0.35 + 0.65 * spool) * alive); set(roar.f, 160 + 900 * spool ** 1.5);
+      set(whine.g, calm * SETTINGS.whine * voices.whine * idle * (5 - 2.5 * spool) * alive); set(whine.f, 500 + 2900 * spool);
+      set(turbine.g, calm * SETTINGS.whine * 0.45 * voices.hum * idle * alive); set(turbine.f, (45 + 130 * spool) * voices.pitch);
+      set(wind.g, calm * SETTINGS.wind * fast ** 1.7 * alive); set(wind.f, 350 + 1100 * fast);
       set(turbo.g, SETTINGS.turbo * voices.turbo * boosting * alive); set(turbo.f, 300 + 350 * boosting);
       set(deep.g, SETTINGS.turbo * 0.5 * voices.turbo * boosting * alive);
       set(wheels.g, SETTINGS.wheels * (grounded && !voices.magic ? min(1, v / 45) : 0) * alive);
       set(magic.g, SETTINGS.magic * voices.magic * idle * (0.5 + 0.3 * spool + 0.6 * boosting) * alive); set(magic.f, 1 + 0.12 * boosting);
       set(motor.g, gear === 'moving' ? SETTINGS.motor * alive : 0);
-      set(rotor.g, SETTINGS.rotor * voices.rotor * idle * (0.45 + 0.55 * spool) * alive); set(rotor.f, 0.35 + 0.65 * min(1, spool / 0.5) + 0.12 * spool);
-      set(boats.g, SETTINGS.boats * now.boats.loud); set(boats.f, 62 * now.boats.pitch * (1 + 0.05 * sin(clock * 9)));
+      set(rotor.g, calm * SETTINGS.rotor * voices.rotor * idle * (0.45 + 0.55 * spool) * alive); set(rotor.f, 0.35 + 0.65 * min(1, spool / 0.5) + 0.12 * spool);
+      set(boats.g, calm * SETTINGS.boats * now.boats.loud); set(boats.f, 62 * now.boats.pitch * (1 + 0.05 * sin(clock * 9)));
       set(cabin.frequency, now.inside ? SETTINGS.cabin.dull : 20000); set(world.gain, now.inside ? SETTINGS.cabin.loud : 1);
     }
     was = now;
@@ -248,7 +249,7 @@ window.createSound = function createSound(camera) {
   return {
     SETTINGS, start, voice, hold, play, music, heard, reset, update,
     toggle() { muted = !muted; loudness(); save(); return muted; },
-    duck(much) { quiet = much; loudness(); }, get muted() { return muted; }, get volume() { return volume; }, set volume(v) { volume = clamp(v, 0, 1); muted = false; loudness(); save(); },
+    duck(much, engines = 1) { quiet = much; calm = engines; loudness(); }, get muted() { return muted; }, get volume() { return volume; }, set volume(v) { volume = clamp(v, 0, 1); muted = false; loudness(); save(); },
     get debug() { return { context, out, world, buffers, final, live: live.size, spool, held }; }
   };
 };

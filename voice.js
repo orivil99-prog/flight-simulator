@@ -10,7 +10,8 @@ window.createVoice = function createVoice(parts) {
     hello: 2, gather: 3, slow: 12, lost: 5,            // seconds: to ask again, to look for my addresses, to connect, and without a connection before a new one
     tries: 3, later: 30,                               // after so many tries it is said on the screen, and the next try is later
     loud: 0.012, hang: 0.7,                            // from this loudness somebody is talking, and so many seconds after it
-    duck: 0.4,                                         // the sounds of the game while somebody is talking
+    duck: 0.42, engines: 0.22,                         // the sounds of the game while somebody is talking, and how much of that is left of engines and rotors
+    boost: 2.4,                                        // how much louder the voices are than they arrive; a limiter keeps them from being distorted
     note: 6, long: 20000                               // seconds of a message; the longest description that is accepted
   };
   const TEXT = {
@@ -54,11 +55,11 @@ window.createVoice = function createVoice(parts) {
   // ---------- The connections ----------
   // Between two players the one with the bigger id says hello, and the other one makes the offer. So they never do it both at once.
   const calls = (who) => room.id > who;
-  function shut(one) { if (one.pc) { one.pc.ontrack = null; one.pc.close(); one.pc = null; } if (one.audio) { one.audio.pause(); one.audio.srcObject = null; one.audio = null; } one.sender = null; one.live = false; one.bad = 0; one.heardAt = -9; }
+  function shut(one) { if (one.pc) { one.pc.ontrack = null; one.pc.close(); one.pc = null; } if (one.strong) { one.strong.forEach((node) => node.disconnect()); one.strong = null; } if (one.audio) { one.audio.pause(); one.audio.srcObject = null; one.audio = null; } one.sender = null; one.live = false; one.bad = 0; one.heardAt = -9; }
   function fresh(who, one, n) {
     shut(one); one.n = n; one.born = now(); const pc = one.pc = new RTCPeerConnection({ iceServers: [{ urls: SETTINGS.servers }] });
     pc.ontrack = (event) => {
-      if (event.track.kind !== 'audio' || one.pc !== pc) return; const audio = one.audio = new Audio(); audio.srcObject = new MediaStream([event.track]); audio.muted = !on; audio.play().catch(() => { /* after the next key, see below */ });
+      if (event.track.kind !== 'audio' || one.pc !== pc) return; const audio = one.audio = new Audio(); audio.srcObject = new MediaStream([event.track]); audio.muted = !on; louder(one); audio.play().catch(() => { /* after the next key, see below */ });
     };
     return pc;
   }
@@ -105,14 +106,28 @@ window.createVoice = function createVoice(parts) {
         if (!one.pc && t >= one.next) { one.next = t + SETTINGS.hello; net.send('vh', { to: who, n: one.n }); }
       }
       if (!one.live && one.tries >= SETTINGS.tries && !one.told) { one.told = true; tell(TEXT.blocked(room.nameOf(who))); }
+      if (one.live) louder(one);
       const loud = one.live && on ? Math.max(0, ...one.pc.getReceivers().flatMap((r) => r.getSynchronizationSources()).map((s) => s.audioLevel || 0)) : 0; if (loud > SETTINGS.loud) one.heardAt = t;
     }
-    const busy = [...peers.values()].some((one) => t - one.heardAt < SETTINGS.hang); if (busy !== ducked) sound.duck((ducked = busy) ? SETTINGS.duck : 1);
+    const busy = [...peers.values()].some((one) => t - one.heardAt < SETTINGS.hang) || (held && !!mic); if (busy !== ducked) { ducked = busy; if (busy) sound.duck(SETTINGS.duck, SETTINGS.engines); else sound.duck(1); }
     draw();
   }
   setInterval(tick, 120);
   // The browser may refuse to play before a real key or click.
-  const wake = () => { for (const one of peers.values()) if (one.audio && one.audio.paused) one.audio.play().catch(() => {}); };
+  // The voice gets stronger in a sound machine of its own: the one of the game stops while a window is open. Without it the browser plays it as it is.
+  let machine = null;
+  function louder(one) {
+    if (!one.audio || one.strong) return; if (!machine || machine.state !== 'running') return; const context = machine;
+    try {
+      const from = context.createMediaStreamSource(one.audio.srcObject), up = context.createGain(), limit = context.createDynamicsCompressor(); up.gain.value = on ? SETTINGS.boost : 0;
+      limit.threshold.value = -9; limit.knee.value = 6; limit.ratio.value = 12; limit.attack.value = 0.003; limit.release.value = 0.15;
+      from.connect(up); up.connect(limit); limit.connect(context.destination); one.strong = [from, up, limit]; one.audio.muted = true;   // it still has to play, silently, or Chrome gives no sound to the machine
+    } catch { one.strong = null; one.audio.muted = !on; }
+  }
+  const wake = (event) => {
+    if (event.isTrusted && peers.size && window.AudioContext) try { machine ||= new AudioContext({ latencyHint: 'interactive' }); if (machine.state === 'suspended') machine.resume(); } catch { /* no sound card */ }
+    for (const one of peers.values()) if (one.audio && one.audio.paused) one.audio.play().catch(() => {});
+  };
   addEventListener('keydown', wake); addEventListener('pointerdown', wake);
 
   // ---------- On the screen ----------
@@ -121,7 +136,7 @@ window.createVoice = function createVoice(parts) {
   button.addEventListener('click', () => toggle());
   function toggle(yes = !on) {
     on = yes; try { localStorage.setItem(PLACE, on ? 'on' : 'off'); } catch { /* not saved */ }
-    if (!on) held = open = false; for (const one of peers.values()) if (one.audio) one.audio.muted = !on; note = ''; apply();
+    if (!on) held = open = false; for (const one of peers.values()) if (one.strong) one.strong[1].gain.value = on ? SETTINGS.boost : 0; else if (one.audio) one.audio.muted = !on; note = ''; apply();
   }
   function draw() {
     const show = here(), state = !on ? 'off' : asking ? 'ask' : talking() ? (open ? 'open' : 'talk') : 'listen', words = note && now() < noteUntil && state === 'listen' ? note : TEXT[state];

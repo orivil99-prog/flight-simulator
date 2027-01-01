@@ -62,7 +62,7 @@ window.createMissiles = function createMissiles(scene, plane, parts) {
     geometry.instanceCount = count;
     const material = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst,
-      uniforms: { time, noise: { value: explosion.noise }, life: { value: life }, worldDepth: speed.uniforms.depth, worldSize: speed.uniforms.screen, near: speed.uniforms.near, far: speed.uniforms.far },
+      uniforms: { time, daylight: explosion.daylight, noise: { value: explosion.noise }, life: { value: life }, worldDepth: speed.uniforms.depth, worldSize: speed.uniforms.screen, near: speed.uniforms.near, far: speed.uniforms.far },
       vertexShader: `
         attribute vec3 center, along; attribute vec2 info; uniform float time, life;
         varying vec2 vAt; varying float vAge, vFar, vSeed;
@@ -76,7 +76,7 @@ window.createMissiles = function createMissiles(scene, plane, parts) {
           gl_Position = age < 0.0 || vAge > 1.0 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * p;
         }`,
       fragmentShader: `
-        uniform sampler2D worldDepth, noise; uniform vec2 worldSize; uniform float near, far;
+        uniform sampler2D worldDepth, noise; uniform vec2 worldSize; uniform float near, far, daylight;
         varying vec2 vAt; varying float vAge, vFar, vSeed;
         void main() {
           float r = length(vAt); if (r > 1.0) discard;
@@ -99,7 +99,7 @@ window.createMissiles = function createMissiles(scene, plane, parts) {
       vec2 at = vAt * vec2(0.3, 0.2) + vSeed * vec2(7.3, 3.1);
       float n = texture2D(noise, at).r * 0.65 + texture2D(noise, at * 2.6).r * 0.35;
       float cover = smoothstep(1.0, 0.3, r + (0.5 - n) * 0.9) * 0.62 * (1.0 - smoothstep(0.25, 1.0, vAge)) * smoothstep(4.0, 26.0, vFar) * exp(-vFar / 7000.0);
-      vec3 color = mix(vec3(0.62, 0.7, 0.8), vec3(1.7, 1.62, 1.5), smoothstep(0.25, 0.8, n));
+      vec3 color = daylight * mix(vec3(0.62, 0.7, 0.8), vec3(1.7, 1.62, 1.5), smoothstep(0.25, 0.8, n));
       if (vSeed > 1.0) color = mix(vec3(1.5, 0.22, 0.85), vec3(2.0, 1.1, 1.5), smoothstep(0.3, 0.75, n));                         // a star leaves pink`
   }, THREE.OneMinusSrcAlphaFactor);
   const flame = cards(MOST, {

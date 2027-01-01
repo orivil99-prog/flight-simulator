@@ -11,6 +11,8 @@ window.createBosses = function createBosses(parts) {
     every: 5,                                        // a boss after every so many waves
     order: ['hawk', 'fortress', 'ghost', 'mother'],  // waves 5, 10, 15, 20, and then again, stronger
     land: 2,                                         // the enemy land opens after so many bosses (2 = wave 10)
+    desert: 3,                                       // the second land, the desert (3 = wave 15)
+    dunes: { 3: ['eyes', 'strip', 'wells'], 4: ['movers', 'nests', 'depot'] },             // and its targets
     opens: { 2: ['radar', 'airfield'], 3: ['port', 'fuel'], 4: ['missiles', 'factory'] },   // targets that every boss opens there (see enemy.js)
     prize: [2000, 1000], warn: 15, back: 0.25,       // dollars: the first boss, and more for each next one; seconds; how much of its life comes back when I crash
     again: { life: 0.5, wait: 0.88, pair: 2 },       // each time that they return: more life, shorter pauses; from this round every second boss brings the hawk along
@@ -30,17 +32,17 @@ window.createBosses = function createBosses(parts) {
     how: { hawk: tr`הוא מפזר נורים נגד טילים. המקלע תמיד פוגע`, fortress: tr`קודם שישה צריחים, ואז ארבעת המנועים`, ghost: tr`כשהוא נעלם מחפשים את השובל. טיל ננעל רק כשרואים אותו`, mother: tr`קודם ארבעה מחוללי מגן, ואז טסים פנימה אל הליבה` },
     engines: tr`הצריחים הושמדו! עכשיו המנועים`, open: tr`המגן נפל! לטוס פנימה דרך הפתח ולפגוע בליבה`, gone: tr`הוא נעלם! מחפשים את השובל`, seen: tr`הנה הוא!`,
     warn: { salvo: tr`טילים!`, charge: tr`הוא מסתער! לזוז הצידה`, zones: tr`אזורים אדומים: לצאת מהם!`, beam: tr`קרן! לפנות חזק`, wave: tr`גל הדף! לעלות או לרדת` },
-    down: (name) => tr`${name} הושמד!`, by: tr`הבוס הפיל אותך`, healed: tr`הבוס תיקן את עצמו קצת`, five: tr`עוד 5 גלים, ותוכל לתקוף את ארץ האויב!`, land: tr`ארץ האויב נפתחה! Esc ואז "לתקוף את ארץ האויב"`, more: tr`נפתחו עוד יעדים בארץ האויב`, color: tr`צבע חדש למטוס! בוחרים אותו ב־Esc`,
+    down: (name) => tr`${name} הושמד!`, by: tr`הבוס הפיל אותך`, healed: tr`הבוס תיקן את עצמו קצת`, desert: tr`ארץ המדבר נפתחה! Esc ואז "לתקוף את בסיס הטילים במדבר"`, five: tr`עוד 5 גלים, ותוכל לתקוף את ארץ האויב!`, land: tr`ארץ האויב נפתחה! Esc ואז "לתקוף את ארץ האויב"`, more: tr`נפתחו עוד יעדים בארץ האויב`, color: tr`צבע חדש למטוס! בוחרים אותו ב־Esc`,
     turret: tr`צריח`, engine: tr`מנוע`, core: tr`הליבה`, shield: tr`מחולל מגן`, door: tr`הפתח`, crash: tr`התנגשת בבוס`,
     paints: [tr`רגיל`, tr`אדום נץ`, tr`זהב`, tr`סגול רוח`, tr`כחול לילה`, tr`ברונזה של אלופים`], paint: (name) => tr`צבע המטוס: ${name}`, resume: (n) => tr`הגלים: ממשיכים מגל ${n}`, first: tr`להתחיל שוב מגל 1`, sure: tr`בטוח? ללחוץ שוב`
   };
   const FIRST = 4000000, UP = vector(0, 1, 0), AHEAD = vector(0, 0, -1), ZERO = vector();
 
   // ---------- The progress, kept in the browser ----------
-  const PLACE = 'flight-simulator-progress', save = { wave: 0, beaten: 0, best: 0, together: 0, paints: 0, paint: 0, targets: {}, last: 0 };
+  const PLACE = 'flight-simulator-progress', save = { wave: 0, beaten: 0, best: 0, together: 0, paints: 0, paint: 0, targets: {}, last: 0, lastd: 0 };                 // last, lastd: how many times the first and the second enemy land fell
   try {
     const d = JSON.parse(localStorage.getItem(PLACE)), good = (n, most) => (Number.isInteger(n) && n >= 0 && n <= most ? n : 0);
-    if (d) { for (const key of ['wave', 'beaten', 'best', 'together', 'last']) save[key] = good(d[key], 9999); save.paints = good(d.paints, 63); save.paint = good(d.paint, 5); if (d.targets && typeof d.targets === 'object') for (const [k, n] of Object.entries(d.targets).slice(0, 12)) if (/^[a-z]{3,12}$/.test(k)) save.targets[k] = good(n, 999); }
+    if (d) { for (const key of ['wave', 'beaten', 'best', 'together', 'last', 'lastd']) save[key] = good(d[key], 9999); save.paints = good(d.paints, 63); save.paint = good(d.paint, 5); if (d.targets && typeof d.targets === 'object') for (const [k, n] of Object.entries(d.targets).slice(0, 20)) if (/^[a-z]{3,12}$/.test(k)) save.targets[k] = good(n, 999); }
   } catch { /* nothing saved */ }
   const keep = () => { try { localStorage.setItem(PLACE, JSON.stringify(save)); } catch { /* play without saving */ } };
   const team = () => !!guard() && guard().on, together = () => !!room() && room().flying, chief = () => !team() || guard().host;
@@ -301,7 +303,7 @@ window.createBosses = function createBosses(parts) {
     if (friends) { save.together++; keep(); if (fresh) say(TEXT.color, 5); return; }
     if (was.last) { save.last++; keep(); parts.done?.(); return; }
     const opened = save.best; save.beaten = Math.max(save.beaten, was.n + 1); save.best = Math.max(save.best, save.beaten); keep(); reds.wait = 45;
-    const list = [TEXT.down(name)]; if (save.beaten < PLAN.land && save.best < PLAN.land) list.push(TEXT.five); else if (opened < PLAN.land && save.best >= PLAN.land) list.push(TEXT.land); else if (opened < save.best && PLAN.opens[save.best]) list.push(TEXT.more); if (fresh) list.push(TEXT.color);
+    const list = [TEXT.down(name)]; if (save.beaten < PLAN.land && save.best < PLAN.land) list.push(TEXT.five); else if (opened < PLAN.land && save.best >= PLAN.land) list.push(TEXT.land); else if (opened < save.best && PLAN.opens[save.best]) list.push(TEXT.more); if (opened < PLAN.desert && save.best >= PLAN.desert) list.push(TEXT.desert); if (fresh) list.push(TEXT.color);
     lines = list; lineWait = 0;
   }
   let lines = [], lineWait = 0;

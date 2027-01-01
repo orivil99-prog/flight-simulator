@@ -131,7 +131,7 @@ window.createHelicopter = function createHelicopter(parts) {
       const wrong = landing.touch(before, dt);
       if (wrong) return wrong;
       state.power = 0.85;
-      landing.say(TEXT.landed, 4);
+      if (landing.under() !== 'field') landing.say(TEXT.landed, 4);
     }
     return '';
   }

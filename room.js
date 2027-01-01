@@ -86,7 +86,8 @@ window.createRoom = function createRoom(parts) {
   }
   // The host chooses the game: a dogfight, defending the city together, or attacking the enemy land together.
   const GAMES = { duel: [tr`קרב אוויר`, tr`כל אחד לעצמו: ראשון ל־10 הפלות, או מי שמוביל אחרי 8 דקות`, tr`להתחיל קרב`, tr`קרב נוסף`], guard: [tr`הגנה משותפת`, tr`קבוצה אחת נגד האדומים: לעצור 5 גלים של סירות וכטב"מים, לפני ש־40 נכנסים לעיר. כטב"ם שמגיע נחשב כמו 3`, tr`להתחיל להגן`, tr`להגן שוב`],
-    attack: [tr`תקיפה משותפת`, tr`קבוצה אחת נגד ארץ האויב: ממריאים מהמשחתת ומשמידים יחד את היעדים שפתוחים אצל מי שפתח את החדר`, tr`להתחיל תקיפה`, tr`לתקוף שוב`] };
+    attack: [tr`תקיפה משותפת`, tr`קבוצה אחת נגד ארץ האויב: ממריאים מהמשחתת ומשמידים יחד את היעדים שפתוחים אצל מי שפתח את החדר`, tr`להתחיל תקיפה`, tr`לתקוף שוב`],
+    desert: [tr`בסיס הטילים`, tr`תקיפה משותפת במדבר: שישה יעדים, קניון, ובסוף בסיס טילים שצריך לעצור לפני השיגור`, tr`להתחיל תקיפה`, tr`לתקוף שוב`] };
   function choose(wanted, mine = true) {
     if (!Object.hasOwn(GAMES, wanted) || wanted === game || state === 'flying' || (mine && host !== id)) return;
     if (mine && parts.locked?.(wanted)) { warn(parts.locked(wanted)); return; } if (mine) warn('');

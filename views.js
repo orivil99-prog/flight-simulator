@@ -1,6 +1,6 @@
 // Three views: behind the plane, from the cockpit, and a wide one. V moves to the next.
 // The cockpit is a small world of its own, drawn last, so clouds, sparks and smoke never get into it.
-window.createViews = function createViews(renderer, camera, plane, sun, normal) {
+window.createViews = function createViews(renderer, camera, plane, sun, normal, daylight, parts) {
   'use strict';
 
   // ---------- All settings ----------
@@ -254,6 +254,7 @@ window.createViews = function createViews(renderer, camera, plane, sun, normal) 
     leanX = damp(leanX, axisPitch, 9, dt); leanZ = damp(leanZ, axisRoll, 9, dt);
     stick.rotation.set(leanX * 0.2, 0, leanZ * 0.24);
     lever.rotation.x = 0.35 - flight.throttle * 0.75;
+    const day = daylight.value, lift = 1 + 4 * parts.glasses(); light.intensity = 3.2 * day * lift; sky.intensity = (0.1 + 1.4 * Math.min(1, day)) * lift;   // dim at night, the dials shine by themselves
     light.position.copy(sun).applyQuaternion(way.copy(plane.quaternion).invert());                      // the sun moves through the cockpit
   }
   function draw() {

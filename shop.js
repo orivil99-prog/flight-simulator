@@ -1,41 +1,43 @@
 // The shop: money buys better missiles, turbo and radar. The game stands still while it is open.
 window.createShop = function createShop(parts) {
   'use strict';
-  const { missiles, turbo, radar, money, hangar, landing, restart, gun, gunship, threat, arsenal } = parts;   // arsenal: a function
+  const { night, ops, missiles, turbo, radar, money, hangar, landing, restart, gun, gunship, threat, arsenal } = parts;   // arsenal: a function
 
   // ---------- All prices and levels ----------
   // levels: the first one is what every pilot starts with. prices: from each level to the next.
   // set: changes only the values in the settings of the missiles, the turbo or the radar.
   const carried = (n) => Math.round(n * hangar.spec.stock);          // every plane carries a different number
   const UPGRADES = [
-    { id: 'ammo', name: tr`יותר טילים ברצף`, levels: [1, 2, 3, 4, 6], prices: [300, 600, 1000, 1600],
+    { id: 'ammo', name: tr`יותר טילים ברצף`, levels: [1, 2, 3, 4, 6, 8], prices: [300, 600, 1000, 1900, 6000],
       say: (n) => (n > 1 ? tr`${n} טילים` : tr`טיל אחד`), set: (n) => { missiles.SETTINGS.ammo = Math.max(n, hangar.spec.ready || 0); } },
-    { id: 'reload', name: tr`טעינה מהירה`, levels: [6, 4.5, 3.5, 2.5, 1.8], prices: [250, 500, 900, 1400],
+    { id: 'reload', name: tr`טעינה מהירה`, levels: [6, 4.5, 3.5, 2.5, 1.8, 1.3], prices: [250, 500, 900, 1700, 5500],
       say: (s) => tr`${s} שניות לטיל`, set: (s) => { missiles.SETTINGS.reload = s * hangar.spec.reload; } },
-    { id: 'turbo', name: tr`טורבו ארוך`, levels: [4, 5.5, 7, 9, 12], prices: [200, 400, 800, 1300],
+    { id: 'turbo', name: tr`טורבו ארוך`, levels: [4, 5.5, 7, 9, 12, 16], prices: [200, 400, 800, 1600, 5000],
       say: (s) => tr`${s} שניות`, set: (s) => { turbo.SETTINGS.lasts = s; } },
-    { id: 'radar', name: tr`מכ"ם משופר`, prices: [250, 550, 1100],
+    { id: 'radar', name: tr`מכ"ם משופר`, prices: [250, 550, 1300],
       levels: [{ range: 4000, sweep: 2 }, { range: 6000, sweep: 1.6 }, { range: 8000, sweep: 1.25 }, { range: 12000, sweep: 1, heights: true }],
       say: ({ range, heights }) => tr`${range / 1000} ק"מ${heights ? tr` + גבהים` : ''}`, set: ({ range, sweep, heights = false }) => Object.assign(radar.SETTINGS, { range, sweep, heights }) },
-    { id: 'stock', name: tr`מלאי טילים גדול`, levels: [8, 12, 16, 24, 36], prices: [250, 500, 900, 1500],
+    { id: 'stock', name: tr`מלאי טילים גדול`, levels: [8, 12, 16, 24, 36, 50], prices: [250, 500, 900, 1800, 5500],
       say: (n) => (carried(n) ? tr`${carried(n)} טילים על המטוס` : tr`${n} טילים (לא במטוס הזה)`), set: (n) => { missiles.SETTINGS.stock = carried(n); } },
     // hits: how much one bullet takes; rate: bullets a second (the same number of seconds to shoot: more bullets on the plane).
-    { id: 'gun', name: tr`מקלע חזק`, about: tr`כל כדור פוגע חזק יותר, והירי מהיר יותר`, prices: [400, 800, 1400, 2200],
-      levels: [{ power: 1, rate: 1 }, { power: 1.2, rate: 1.1 }, { power: 1.4, rate: 1.2 }, { power: 1.6, rate: 1.3 }, { power: 1.8, rate: 1.4, blast: true }],
+    { id: 'gun', name: tr`מקלע חזק`, about: tr`כל כדור פוגע חזק יותר, והירי מהיר יותר`, prices: [400, 800, 1400, 2600, 8000],
+      levels: [{ power: 1, rate: 1 }, { power: 1.2, rate: 1.1 }, { power: 1.4, rate: 1.2 }, { power: 1.6, rate: 1.3 }, { power: 1.8, rate: 1.4, blast: true }, { power: 2.1, rate: 1.5, blast: true }],
       say: ({ power, rate, blast }) => (power === 1 ? tr`נזק רגיל` : tr`נזק ${percent(power)}, קצב ${percent(rate)}${blast ? tr`, וכדורים שמתפוצצים` : ''}`), set: ({ power, rate, blast = false }) => { Object.assign(hangar.load, { power, rate, blast }); hangar.tune(); } },
-    { id: 'armor', name: tr`מיגון`, about: tr`פחות נזק מכל פגיעה. המטוס קצת כבד יותר ופונה טיפה לאט`, prices: [400, 800, 1300, 2000],
-      levels: [{ armor: 1, weight: 1 }, { armor: 0.88, weight: 0.985 }, { armor: 0.76, weight: 0.97 }, { armor: 0.63, weight: 0.955 }, { armor: 0.5, weight: 0.94 }],
+    { id: 'armor', name: tr`מיגון`, about: tr`פחות נזק מכל פגיעה. המטוס קצת כבד יותר ופונה טיפה לאט`, prices: [400, 800, 1300, 2400, 7500],
+      levels: [{ armor: 1, weight: 1 }, { armor: 0.88, weight: 0.985 }, { armor: 0.76, weight: 0.97 }, { armor: 0.63, weight: 0.955 }, { armor: 0.5, weight: 0.94 }, { armor: 0.42, weight: 0.94 }],
       say: ({ armor, weight }) => (armor === 1 ? tr`בלי מיגון נוסף` : tr`${Math.round(100 - armor * 100)}% פחות נזק, פנייה איטית ב־${Math.round(100 - weight * 100)}%`), set: ({ armor, weight }) => { Object.assign(hangar.load, { armor, weight }); hangar.tune(); } },
-    { id: 'camo', name: tr`הסוואה`, about: tr`ציידים וטילים מגלים אותך רק מקרוב. ירי מגלה אותך לכמה שניות`, prices: [500, 900, 1500, 2400], levels: [0, 1, 2, 3, 4],
+    { id: 'camo', name: tr`הסוואה`, about: tr`ציידים וטילים מגלים אותך רק מקרוב. ירי מגלה אותך לכמה שניות`, prices: [500, 900, 1500, 2900], levels: [0, 1, 2, 3, 4],
       say: (k) => [tr`בלי הסוואה`, tr`צבעי ים, מתגלה מ־1.5 ק"מ`, tr`צבעי לילה, מתגלה מ־1.2 ק"מ`, tr`שחור מט, מתגלה מ־900 מ'`, tr`שחור מט, מתגלה מ־650 מ'`][k], set: (k) => { threat.camo = k; arsenal().colors(painted ? k : 0); } },
-    { id: 'flares', name: tr`נורים`, about: tr`X משחרר אורות חמים, וטיל שרודף אחריך הולך אליהם`, prices: [300, 500, 800, 1200], levels: [0, 1, 2, 3, 4],
+    { id: 'flares', name: tr`נורים`, about: tr`X משחרר אורות חמים, וטיל שרודף אחריך הולך אליהם`, prices: [300, 500, 800, 1400], levels: [0, 1, 2, 3, 4],
       say: (k) => { const old = gunship.level; gunship.level = k; const s = gunship.flaring(); gunship.level = old; return s ? tr`מוכנים כל ${s} שניות` : tr`אין נורים`; }, set: (k) => { gunship.level = k; } },
-    { id: 'jam', name: tr`משבש מכ"ם`, about: tr`J: ל־8 שניות ציידים מאבדים אותך, וטילים שבדרך מתבלבלים`, prices: [300, 600, 1000, 1600], levels: [40, 35, 30, 25, 20],
-      say: (s) => tr`מוכן כל ${s} שניות`, set: (s) => { arsenal().jammed = s; } }
+    { id: 'jam', name: tr`משבש מכ"ם`, about: tr`J: ל־8 שניות ציידים מאבדים אותך, וטילים שבדרך מתבלבלים`, prices: [300, 600, 1000, 1900, 5500], levels: [40, 35, 30, 25, 20, 15],
+      say: (s) => tr`מוכן כל ${s} שניות`, set: (s) => { arsenal().jammed = s; } },
+    { id: 'night', name: tr`ראיית לילה (Y)`, about: tr`רואים בחושך. כל דרגה בהירה ונקייה יותר, והאחרונה מראה אויבים זוהרים`, prices: [1500, 3500, 7000, 12000], levels: [0, 1, 2, 3, 4],
+      say: (k) => night.TEXT.levels[k], set: (k) => { night.level = k; } }
   ];
   const percent = (n) => `+${Math.round(n * 100 - 100)}%`;
   // The two pages of upgrades, in the order of their numbers.
-  const PAGES = { upgrades: ['turbo', 'radar', 'armor', 'camo', 'flares', 'jam'], weapons: ['ammo', 'reload', 'stock', 'gun'] }, at = (id) => UPGRADES.findIndex((one) => one.id === id), pageOf = (id) => (PAGES.weapons.includes(id) ? 'weapons' : 'upgrades');
+  const PAGES = { upgrades: ['turbo', 'radar', 'armor', 'camo', 'flares', 'jam', 'night'], weapons: ['ammo', 'reload', 'stock', 'gun'] }, at = (id) => UPGRADES.findIndex((one) => one.id === id), pageOf = (id) => (PAGES.weapons.includes(id) ? 'weapons' : 'upgrades');
   const ABOUT = { ammo: tr`כמה טילים מוכנים לירי בלי לחכות`, reload: tr`פחות זמן עד שהטיל הבא מוכן`, stock: tr`יותר טילים עד שצריך לנחות`, turbo: tr`רווח מחזיק מהירות גבוהה לזמן ארוך יותר`, radar: tr`המכ"ם רואה רחוק יותר ומתעדכן מהר יותר` };
   const PLACE = 'flight-simulator-upgrades';
 
@@ -89,10 +91,10 @@ window.createShop = function createShop(parts) {
       button.textContent = price === undefined ? tr`מקסימום` : missing > 0 ? tr`${dollars(price)} (חסר ${dollars(missing)})` : tr`קנייה ב־${dollars(price)}`;
       if (color) { color.hidden = !level; color.textContent = painted ? tr`צבע: הסוואה` : tr`צבע: מקורי`; }
     });
-    drawSpecial(); drawPlanes();
+    drawSpecial(); drawPlanes(); drawPrizes();
   }
   // ---------- The page of the planes ----------
-  const pages = { ...list, planes: box.querySelector('#shop-planes') }, tabs = { upgrades: box.querySelector('#tab-upgrades'), weapons: box.querySelector('#tab-weapons'), planes: box.querySelector('#tab-planes') }, hint = box.querySelector('#shop-hint');
+  const pages = { ...list, planes: box.querySelector('#shop-planes'), prizes: box.querySelector('#shop-prizes') }, tabs = { upgrades: box.querySelector('#tab-upgrades'), weapons: box.querySelector('#tab-weapons'), planes: box.querySelector('#tab-planes'), prizes: box.querySelector('#tab-prizes') }, hint = box.querySelector('#shop-hint');
   let page = 'upgrades';
   function turnTo(name) {
     page = name;
@@ -121,9 +123,21 @@ window.createShop = function createShop(parts) {
     card.style.order = numberOf(id);
     return { card, button };
   });
+  // The prizes of the commandos: they cannot be bought (see ops.js).
+  const prizeIds = Object.keys(ops.PRIZES), prizeCards = prizeIds.map((id, i) => {
+    const { name, about } = ops.PRIZES[id], card = make('section', pages.prizes); make('h2', card).textContent = `${i + 1}. ${name}`; make('p', card, 'about').textContent = about;
+    const next = make('p', card, 'next'), button = make('button', card); button.type = 'button'; button.addEventListener('click', () => usePrize(i)); return { card, next, button };
+  });
+  function usePrize(i) { const id = prizeIds[i]; if (!id || !ops.has(id)) return; if (id === 'owl') { mine(); group = GROUPS.findIndex(({ ids }) => ids.includes('owl')); turnTo('planes'); return; } ops.flip(id); draw(); }
+  function drawPrizes() {
+    prizeIds.forEach((id, i) => {
+      const { card, next, button } = prizeCards[i], won = ops.has(id), site = ops.SITES.find((one) => one.prize === id); card.classList.toggle('now', won); card.classList.toggle('locked', !won);
+      next.textContent = won ? tr`זכיתם בפרס הזה!` : site ? ops.TEXT.how(site.name) : ops.TEXT.all; button.disabled = !won; button.textContent = !won ? tr`נעול` : id === 'owl' ? tr`לעמוד המטוסים` : ops.works(id) ? ops.TEXT.on : ops.TEXT.off;
+    });
+  }
   function drawPlanes() {
     const here = landing.parked;
-    hint.textContent = page !== 'planes' ? tr`קונים עם העכבר או עם המספרים. Tab עובר לעמוד הבא`
+    hint.textContent = page === 'prizes' ? tr`פרסים לא קונים. זוכים בהם במבצעי לוחמים בארץ האויב (U על המשחתת)` : page !== 'planes' ? tr`קונים עם העכבר או עם המספרים. Tab עובר לעמוד הבא`
       : here ? tr`החצים מחליפים קבוצה, והמספרים בוחרים מטוס. Tab חוזר לשיפורים` : tr`קונים ומחליפים מטוס רק בעמידה בשדה התעופה`;
     hint.classList.toggle('stop', page === 'planes' && !here);
     groupButtons.forEach((b, i) => b.setAttribute('aria-pressed', i === group));
@@ -163,7 +177,7 @@ window.createShop = function createShop(parts) {
     if (!on) { button(tr`התחלה מחדש`, () => ask(true)); return; }
     make('span', again).textContent = tr`למחוק את כל הכסף, השיפורים והמטוסים?`;
     button(tr`כן, להתחיל מחדש`, () => {
-      money.change(-money.amount); painted = true; arsenal().clear();
+      money.change(-money.amount); painted = true; arsenal().clear(); ops.forget();
       for (const id in owned) owned[id] = 0;
       const changed = hangar.clear();
       apply(); ask(false);
@@ -188,6 +202,7 @@ window.createShop = function createShop(parts) {
     else if (event.code === 'Tab') { event.preventDefault(); const all = Object.keys(tabs); turnTo(all[(all.indexOf(page) + (event.shiftKey ? all.length - 1 : 1)) % all.length]); }
     else if (page === 'planes' && (event.code === 'ArrowLeft' || event.code === 'ArrowRight')) { event.preventDefault(); showGroup(group + ((event.code === 'ArrowLeft') === (language.dir === 'rtl') ? 1 : -1)); }
     else if (number && page === 'planes') { const id = GROUPS[group].ids[+number[1] - 1]; if (id) take(hangar.IDS.indexOf(id)); }
+    else if (number && page === 'prizes') usePrize(+number[1] - 1);
     else if (number) { const name = PAGES[page][+number[1] - 1]; if (name) buy(at(name)); else if (page === 'weapons' && +number[1] === PAGES.weapons.length + 1) load(); }
   }
 

@@ -106,7 +106,7 @@ window.createTowers = function createTowers(parts) {
       for (const p of t.pieces) {
         const [x, z] = t.at(p.x, p.z), angle = t.angle + p.turn;
         addSolid({ x, z, angle, w: p.w, d: p.d, low: p.low, h: p.high, shape: p.shape, tall: t });
-        if (p.skin === 'round') group.round.push({ x, z, ...p }); else group[p.skin].push([x, p.low, z, angle, p.w, p.high - p.low, p.d, p.color]);
+        if (p.skin === 'round') group.round.push({ ...p, x, z }); else group[p.skin].push([x, p.low, z, angle, p.w, p.high - p.low, p.d, p.color]);
       }
     }
     const put = (mesh) => { if (mesh) { add(mesh).userData.shadow = 9000; mirrored.push(mesh); } };

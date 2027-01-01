@@ -218,6 +218,7 @@ window.createRedsView = function createRedsView(parts) {
   }
 
   function update(dt, camera, screenHeight, seconds) {
+    shadeNow();
     time.value = seconds % 3600;
     listen(reds.news());
     if (count && (since += dt) > SETTINGS.sum) payPeople();
@@ -286,8 +287,8 @@ window.createRedsView = function createRedsView(parts) {
     const words = reds.held ? '' : state.running ? TEXT.box(state) : TEXT.soon({ ...state, wait: Math.max(0, state.wait) });
     if (words !== written) { written = words; panel.innerHTML = words; panel.hidden = !words; }
   }
-  const flat = Math.hypot(sun.x, sun.z), shadeOut = 1 / flat, shadeLong = Math.min(2.2, 0.9 * flat / sun.y);
-  const shadeTurn = new THREE.Quaternion().setFromAxisAngle(vector(0, 1, 0), Math.atan2(-sun.x, -sun.z));
+  let shadeOut = 1, shadeLong = 1; const shadeTurn = new THREE.Quaternion(), OVER = vector(0, 1, 0);
+  function shadeNow() { const flat = Math.hypot(sun.x, sun.z) || 1; shadeOut = 1 / flat; shadeLong = Math.min(2.2, 0.9 * flat / sun.y); shadeTurn.setFromAxisAngle(OVER, Math.atan2(-sun.x, -sun.z)); }
 
   // ---------- Signs on the screen ----------
   // A red sign above every boat, and one above all the people who landed in the same place, with the distance.

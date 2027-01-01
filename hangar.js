@@ -52,7 +52,7 @@ window.PLANES = {
     }
   },
   fighter: {
-    name: tr`מטוס קרב`, price: 4000, about: tr`המהיר מכולם: שני מנועים, טורבו חזק, פי 1.5 טילים והרבה כדורים`, stats: [1, 0.75, 0.6],
+    name: tr`מטוס קרב`, price: 4800, about: tr`המהיר מכולם: שני מנועים, טורבו חזק, פי 1.5 טילים והרבה כדורים`, stats: [1, 0.75, 0.6],
     max: 1200, turbo: 1950, turboPush: 1, stall: 170, push: 0.6, pitch: 1.05, roll: 2.6, yaw: 0.42, turn: 0.52,
     stock: 1.5, reload: 0.75, bullets: 900, guns: [1.75, 0.02, -2.6], missiles: [2.6, -0.7, 0.6],
     size: 1.35, wide: 2.4, eye: [0, 1.05, -4.7], cabin: { nose: 0x434d57 }, dial: [2000, 400], flames: [[-0.74, 0, 7.15, 1.35], [0.74, 0, 7.15, 1.35]],
@@ -63,7 +63,7 @@ window.PLANES = {
     }
   },
   stealth: {
-    name: tr`החמקן`, price: 6000, about: tr`כנף שחורה ענקית. פי 2.5 טילים וטעינה כפולה במהירות, אבל פונה לאט`, stats: [0.7, 0.3, 1],
+    name: tr`החמקן`, price: 7500, about: tr`כנף שחורה ענקית. פי 2.5 טילים וטעינה כפולה במהירות, אבל פונה לאט`, stats: [0.7, 0.3, 1],
     max: 1000, turbo: 1300, turboPush: 0.6, stall: 165, push: 0.42, pitch: 0.6, roll: 1.1, yaw: 0.28, turn: 0.45,
     stock: 2.5, reload: 0.5, bullets: 500, special: 'fleet', guns: [2.2, -0.05, -3.6], missiles: [1.6, -0.85, 0],
     size: 1.75, wide: 3, eye: [0, 1.15, -3.5], cabin: { nose: 0x24282d }, dial: [1400, 200], flames: [[-2.75, 0.2, 2.9, 0.75], [2.75, 0.2, 2.9, 0.75]],
@@ -103,7 +103,7 @@ window.PLANES = {
     }
   },
   unicorn: {
-    name: tr`חד־קרן`, price: 5000, about: tr`הטורבו שלו הוא קשת בענן, והקרן יורה כוכבים וניצוצות. דוהר על המסלול. פעלולים משלמים פי 1.5`, stats: [0.75, 0.85, 0.6],
+    name: tr`חד־קרן`, price: 6000, about: tr`הטורבו שלו הוא קשת בענן, והקרן יורה כוכבים וניצוצות. דוהר על המסלול. פעלולים משלמים פי 1.5`, stats: [0.75, 0.85, 0.6],
     max: 1000, turbo: 1600, turboPush: 1, stall: 130, push: 0.65, pitch: 1.2, roll: 3, yaw: 0.5, turn: 0.52,
     stock: 1.5, reload: 0.75, bullets: 900, guns: [0, 2.3, -4.85], missiles: [0, 2.3, -5.2], stunts: 1.5,
     magic: true, rainbow: [0, 0.18, 2.25],                          // magic: stars and confetti, see rainbow.js. rainbow: where it comes out
@@ -115,7 +115,7 @@ window.PLANES = {
     }
   },
   gunship: {
-    name: tr`מסוק תקיפה`, price: 4500, about: tr`התותח מסתובב לבד אל המטרה. C יורה 8 רקטות, X משחרר נורים. חזק ומשוריין, פונה קצת לאט יותר`, stats: [0.25, 0.75, 0.8],
+    name: tr`מסוק תקיפה`, price: 5500, about: tr`התותח מסתובב לבד אל המטרה. C יורה 8 רקטות, X משחרר נורים. חזק ומשוריין, פונה קצת לאט יותר`, stats: [0.25, 0.75, 0.8],
     max: 300, turbo: 460, turboPush: 1, stall: 0, push: 0.5, pitch: 0, roll: 0, yaw: 0, turn: 0,
     stock: 0.5, ready: 2, reload: 1.8, heavy: 110, bullets: 300, help: 4.5, guns: [0, -1.2, -5], missiles: [2.35, -0.85, -0.9], armor: 0.65,
     // The gun: bullets a second, how many normal bullets one counts for, where it turns, how long it is, and how far it turns to the sides, up and down (degrees).
@@ -141,7 +141,7 @@ window.PLANES = {
     }
   },
   tusk: {
-    name: tr`מטוס תקיפה`, price: 3500, about: tr`איטי ומשוריין, עם תותח ענק באף. הטוב ביותר נגד סירות וקבוצות על החוף`, stats: [0.3, 0.4, 0.45],
+    name: tr`מטוס תקיפה`, price: 4000, about: tr`איטי ומשוריין, עם תותח ענק באף. הטוב ביותר נגד סירות וקבוצות על החוף`, stats: [0.3, 0.4, 0.45],
     max: 650, turbo: 820, turboPush: 0.6, stall: 130, push: 0.5, pitch: 0.8, roll: 1.5, yaw: 0.4, turn: 0.55,
     stock: 1, reload: 1, bullets: 600, special: 'cluster', armor: 0.4, heavy: 90, barrel: { rate: 11, power: 4, foe: 2, reach: 8 }, guns: [0, -0.42, -8.2], missiles: [4.75, -0.8, -0.4],
     size: 1.5, wide: 2.6, eye: [0, 1.32, -4.7], cabin: { nose: 0x48523c }, dial: [900, 100], flames: [[-1.32, 1.32, 4.65, 0.7], [1.32, 1.32, 4.65, 0.7]],
@@ -152,7 +152,7 @@ window.PLANES = {
     }
   },
   swing: {
-    name: tr`מטוס קרב כבד`, price: 7000, about: tr`הכנפיים נפתחות ונסגרות לפי המהירות. ארבעה טילים מוכנים, ו־F יורה בבת אחת עד ארבע מטרות שונות`, stats: [0.95, 0.6, 0.8],
+    name: tr`מטוס קרב כבד`, price: 8800, about: tr`הכנפיים נפתחות ונסגרות לפי המהירות. ארבעה טילים מוכנים, ו־F יורה בבת אחת עד ארבע מטרות שונות`, stats: [0.95, 0.6, 0.8],
     max: 1150, turbo: 1850, turboPush: 0.9, stall: 185, push: 0.5, pitch: 0.95, roll: 1.8, yaw: 0.36, turn: 0.5,
     stock: 2, ready: 4, locks: 4, reload: 0.9, bullets: 600, special: 'salvo', armor: 0.85, guns: [0.5, -0.1, -6.2], missiles: [2.62, -0.8, -0.8],
     sweep: { from: 480, to: 900, pitch: [0.95, 0.68], roll: [1.8, 2.5], stall: [140, 185] },
@@ -164,7 +164,7 @@ window.PLANES = {
     }
   },
   ghost: {
-    name: tr`מטוס קרב חמקן`, price: 9000, about: tr`ציידים רואים אותו רק מקרוב, עד שהוא יורה. הטילים יוצאים מתוך הגוף`, stats: [0.88, 0.7, 0.4],
+    name: tr`מטוס קרב חמקן`, price: 11500, about: tr`ציידים רואים אותו רק מקרוב, עד שהוא יורה. הטילים יוצאים מתוך הגוף`, stats: [0.88, 0.7, 0.4],
     max: 1100, turbo: 1700, turboPush: 0.9, stall: 165, push: 0.6, pitch: 1.0, roll: 2.4, yaw: 0.42, turn: 0.52,
     stock: 1, reload: 0.7, bullets: 450, quiet: { near: 420, after: 10 }, guns: [1.0, 0.3, -3.2], missiles: [0.32, -1.25, -0.6],
     size: 1.4, wide: 2.5, eye: [0, 1.0, -4.55], cabin: { nose: 0x42484f }, dial: [1800, 200], flames: [[-0.86, -0.06, 7.15, 1.05], [0.86, -0.06, 7.15, 1.05]],
@@ -172,6 +172,17 @@ window.PLANES = {
     ground: {
       fuel: { minutes: 7 }, gear: { rest: 2.0, mainAt: 1.3, side: 1.85, belly: 1.05 },
       landing: { fastest: 400 }, ground: { push: 12, brakes: 10, noseUp: 170, takeoff: 210 }, glide: { ratio: 11, at: 80 }
+    }
+  },
+  falcon: {
+    name: tr`בז המדבר`, price: 0, award: tr`פרס: מקבלים אותו כשמשמידים את בסיס הטילים במדבר`, about: tr`כנפיים שפונות קדימה: פונה חד יותר מכל מטוס, F יורה עד ארבעה טילים, וציידים רואים אותו רק מקרוב`, stats: [0.92, 1, 0.8],
+    max: 1180, turbo: 1950, turboPush: 1, stall: 135, push: 0.75, pitch: 1.35, roll: 3.1, yaw: 0.52, turn: 0.66,
+    stock: 2, ready: 4, locks: 4, reload: 0.7, bullets: 800, special: 'salvo', armor: 0.8, quiet: { near: 520, after: 10 }, guns: [0.55, -0.1, -5.8], missiles: [2.5, -0.55, 1.4],
+    size: 1.45, wide: 2.6, eye: [0, 1.12, -4.8], cabin: { nose: 0x241a14 }, dial: [2000, 400], flames: [[-1.0, -0.22, 7.5, 1.3], [1.0, -0.22, 7.5, 1.3]],
+    voice: { roar: 1.4, whine: 0.8, hum: 0.9, pitch: 0.95, turbo: 1.5, shot: 1.0 },
+    ground: {
+      fuel: { minutes: 10 }, gear: { rest: 2.1, mainAt: 1.4, side: 1.95 },
+      landing: { fastest: 400, sink: 8.5 }, ground: { push: 13, brakes: 11, noseUp: 140, takeoff: 180 }, glide: { ratio: 12, at: 72 }
     }
   },
   phoenix: {
@@ -186,13 +197,20 @@ window.PLANES = {
     }
   }
 };
+// The army helicopter that waits on the ship for the commandos (see ops.js). Its gun turns much further to the sides: it can circle around the soldiers and shoot.
+PLANES.storm = { ...PLANES.gunship, name: tr`מסוק סער`, price: 0, award: tr`מחכה על המשחתת בארץ האויב, למבצעי הלוחמים`, about: tr`מסוק צבאי ל־8 לוחמים. התותח מסתובב ומכוון לבד, C יורה רקטות`, stats: [0.27, 0.7, 0.8], max: 310, turbo: 470, armor: 0.55, bullets: 600,
+  missiles: [2.4, -0.2, -0.8], guns: [0, -1.2, -4.9], cannon: { rate: 8, power: 3, at: [0, -1.18, -3.3], barrel: 1.65, wide: 115, up: 20, down: 78 }, rockets: { ...PLANES.gunship.rockets, at: [1.75, -0.36, -1.1] }, cabin: { nose: 0x424935, heli: true },
+  ground: { ...PLANES.gunship.ground, gear: { ...PLANES.gunship.ground.gear, mainAt: -2.2, side: 1.45 } } };
+// The prize for all the operations of the commandos: a black helicopter (see ops.js).
+PLANES.owl = { ...PLANES.gunship, name: tr`הינשוף`, price: 0, award: tr`פרס: מקבלים אותו אחרי שלושת מבצעי הלוחמים`, about: tr`מסוק חמקן שאי אפשר לקנות: מהיר ומשוריין יותר ממסוק התקיפה`, stats: [0.32, 0.9, 0.9], max: 370, turbo: 570, armor: 0.5, bullets: 450,
+  cannon: { ...PLANES.gunship.cannon, power: 4 }, heli: { ...PLANES.gunship.heli, front: 104, boost: 158, side: 40, push: 1.15, turn: 2.2, hardest: 2.8 }, cabin: { nose: 0x23282e, heli: true } };
 // The pages of the shop.
 window.PLANE_GROUPS = [
   { name: tr`מטוסים קלים`, ids: ['jet', 'biplane', 'stunt'] },
   { name: tr`מטוסי קרב`, ids: ['dart', 'fighter', 'swing', 'ghost'] },
   { name: tr`מפציצים`, ids: ['tusk', 'stealth'] },
-  { name: tr`מסוקים`, ids: ['heli', 'gunship'] },
-  { name: tr`מיוחדים`, ids: ['tanker', 'airliner', 'unicorn', 'phoenix'] }
+  { name: tr`מסוקים`, ids: ['heli', 'gunship', 'storm', 'owl'] },
+  { name: tr`מיוחדים`, ids: ['tanker', 'airliner', 'unicorn', 'phoenix', 'falcon'] }
 ];
 
 window.createHangar = function createHangar(parts) {
@@ -226,7 +244,7 @@ window.createHangar = function createHangar(parts) {
     plane.remove(current.group); current = built[id]; plane.add(current.group);
     Object.assign(fly, { max: spec.max / 3.6, stall: spec.stall / 3.6, push: spec.push, yaw: spec.yaw, wide: spec.wide, tank: spec.tank });
     turbo.SETTINGS.speed = spec.turbo / 3.6; turbo.SETTINGS.push = spec.turboPush; turbo.place(spec.flames);
-    missiles.SETTINGS.from = spec.missiles; gun.SETTINGS.from = spec.guns; gun.SETTINGS.help = spec.help || help; tune(); gun.SETTINGS.turret = spec.cannon ? parts.turret() : null; missiles.SETTINGS.power = spec.heavy; gun.SETTINGS.magic = missiles.SETTINGS.magic = !!spec.magic;
+    missiles.SETTINGS.from = spec.missiles; gun.SETTINGS.from = spec.guns; gun.SETTINGS.help = spec.help || help; tune(); gun.SETTINGS.turret = spec.cannon ? parts.turret() : null; gun.SETTINGS.magic = missiles.SETTINGS.magic = !!spec.magic;
     money.SETTINGS.stunts = spec.stunts || 1;
     explosion.suit(...(id === 'jet' ? [0xd8d8d4, 0xe6ad00] : models.SHAPES[id].colors));
     views.suit(spec); sound.voice(spec.voice);
@@ -239,12 +257,13 @@ window.createHangar = function createHangar(parts) {
     tilt = 0; trip = null; moved = 0; open = 0; if (current.act) current.act(0); parts.arsenal()?.wear(current.group);
   }
   // What the shop adds to every plane. weight: how quickly it still turns with the armour. rate, power, blast: the gun.
-  const load = { armor: 1, weight: 1, rate: 1, power: 1, blast: false };
+  const load = { cannon: 1, warhead: 1, armor: 1, weight: 1, rate: 1, power: 1, blast: false };
   function tune() {
     const spec = PLANES[id], w = load.weight, strong = spec.cannon || spec.barrel || { rate: gun.RATE, power: 1 };
     Object.assign(fly, { pitch: spec.pitch * w, roll: spec.roll * w, turn: spec.turn * w, heli: spec.heli && (w === 1 ? spec.heli : { ...spec.heli, turn: spec.heli.turn * w, carve: spec.heli.carve * w, hardest: spec.heli.hardest * w }) });
+    missiles.SETTINGS.power = load.warhead > 1 ? (spec.heavy || 50) * load.warhead : spec.heavy;       // a prize (see ops.js)
     // A quicker gun carries more bullets, so it can shoot as long as before. Friends feel every bullet as always.
-    Object.assign(gun.SETTINGS, { rate: strong.rate * load.rate, power: strong.power * load.power, foe: strong.foe || strong.power, reach: strong.reach, blast: load.blast, ammo: Math.round(spec.bullets * load.rate / 10) * 10 });
+    Object.assign(gun.SETTINGS, { rate: strong.rate * load.rate, power: strong.power * load.power * load.cannon, foe: strong.foe || strong.power, reach: strong.reach, blast: load.blast || load.cannon > 1, ammo: Math.round(spec.bullets * load.rate / 10) * 10 });
   }
   // One more plane of some kind, for a friend (see mates.js).
   function twin(kind) {
@@ -253,14 +272,15 @@ window.createHangar = function createHangar(parts) {
     const group = newJet();
     return { group, gear: createGear(group, size) };
   }
-  // Only a plane that stands still at the airport can be changed.
-  function choose(next) {
-    if (!owned.has(next) || !landing.parked || next === id) return false;
+  // Only a plane that stands still at the airport can be changed. lend: also one that is not mine, for one flight.
+  const lend = (next) => choose(next, true);
+  function choose(next, lent = false) {
+    if ((!owned.has(next) && !lent) || !landing.parked || next === id) return false;
     mount(next); shop.apply();
     // A helicopter can stand on the grass, a plane cannot start from there: it waits on the runway.
     if (!PLANES[next].heli && airport.under(plane.position.x, plane.position.z) === 'grass') { plane.position.set(airport.x, 0, airport.north + LANDING.start.from); landing.park(LANDING.start.toward); }
     missiles.reset(); gun.reset(); turbo.reset(); sound.reset(); views.reset(); landing.changed(); copter.reset(); tanker.reset();
-    save();
+    if (!lent || owned.has(next)) save();
     return true;
   }
   function buy(next) {
@@ -362,7 +382,7 @@ window.createHangar = function createHangar(parts) {
   }
 
   return {
-    TEXT, pose, fired, load, tune, get armor() { return (PLANES[id].armor || 1) * load.armor; }, get fairArmor() { return (PLANES[id].armor || 1) * (1 + load.armor) / 2; }, get moved() { return moved; }, owned: (one) => owned.has(one), choose, buy, give, clear, reset, update, twin, melt: models.melt, model3d: (kind) => models.build(kind), outline: models.outline, SHAPES: models.SHAPES, IDS, rainbow,
+    TEXT, pose, fired, load, tune, get armor() { return (PLANES[id].armor || 1) * load.armor; }, get fairArmor() { return (PLANES[id].armor || 1) * (1 + load.armor) / 2; }, get moved() { return moved; }, owned: (one) => owned.has(one), choose, lend, buy, give, clear, reset, update, twin, melt: models.melt, model3d: (kind) => models.build(kind), outline: models.outline, SHAPES: models.SHAPES, IDS, rainbow,
     gear: { pose: (...pose) => current.gear.pose(...pose) },
     start(theShop) { shop = theShop; mount(id); shop.apply(); },
     get id() { return id; }, get spec() { return PLANES[id]; }, get trip() { return trip; }, get model() { return current.group; }, get current() { return current; }

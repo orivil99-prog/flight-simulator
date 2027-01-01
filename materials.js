@@ -158,9 +158,24 @@ window.createMaterials = function createMaterials(renderer, atmosphere) {
       float house = inside.x * inside.y * mix(step(0.08, r), 0.92, plain);
       vec3 roof = wall * mix(0.75 + 0.5 * suburbRandom(cell + 31.0), 1.0, plain);
       return mix(wall * vec3(0.17, 0.19, 0.17), roof, house) * mix(1.0, 1.2, plain); // from afar, sunlit walls add light
+    }
+    // At night: warm light of the street lamps on the roads, and small lights in the far suburbs.
+    vec3 streetLight(int kind, vec2 p, float wide) {
+      const vec3 WARM = vec3(1.0, 0.52, 0.17);
+      if (kind == 2) {
+        float pixel = max(length(dFdx(p)), length(dFdy(p))), small = 1.0 - smoothstep(4.0, 14.0, pixel);
+        vec2 q = abs(fract(vec2(p.x + p.y, p.x - p.y) / 58.0) - 0.5); float pool = 1.0 - smoothstep(0.05, 0.62, length(q));
+        return WARM * night * (0.055 + 0.1 * mix(0.42, pool, small)) * (0.7 + 0.6 * wide);
+      }
+      if (kind == 0) return WARM * night * 0.022 * (0.5 + wide);
+      if (kind != 6) return vec3(0.0);
+      vec2 size = vec2(36.0, 31.0), cell = floor(p / size), at = abs(p - (cell + 0.5) * size), pixel = max(abs(dFdx(p)) + abs(dFdy(p)), 0.01);
+      float r = suburbRandom(cell + 57.0), plain = smoothstep(0.4, 1.3, max(pixel.x / size.x, pixel.y / size.y)), lit = step(0.62, r) * step(max(at.x, at.y), 5.0) * 1.15;
+      float town = 0.35 + 1.3 * smoothstep(0.35, 0.75, texture2D(noiseMap, p / 6100.0).r);
+      return mix(vec3(1.0, 0.62, 0.28), vec3(0.85, 0.92, 1.0), step(0.93, r)) * night * town * mix(lit, 0.036, plain);
     }`,
     color: far ? `
-      vec2 slope = vec2(0.0); float surfaceRoughness = 0.9;
+      vec2 slope = vec2(0.0); float surfaceRoughness = 0.9; vec3 lamps = vec3(0.0);
       {
         float wide = texture2D(noiseMap, vGround / 97.0).r;
         int kind = int(vKind + 0.5);
@@ -172,8 +187,9 @@ window.createMaterials = function createMaterials(renderer, atmosphere) {
         else if (kind == 3) diffuseColor.rgb *= 0.79 + 0.4 * wide;
         else if (kind == 6) diffuseColor.rgb = suburb(vGround, diffuseColor.rgb);
         else diffuseColor.rgb *= 0.89 + 0.22 * wide;
+        if (night > 0.0) lamps = streetLight(kind, vGround, wide);
       }` : `
-      vec2 slope = vec2(0.0); float surfaceRoughness = 0.9;
+      vec2 slope = vec2(0.0); float surfaceRoughness = 0.9; vec3 lamps = vec3(0.0);
       {
         vec2 p = vGround;
         float pixel = max(length(dFdx(p)), length(dFdy(p)));   // metres covered by one pixel
@@ -222,9 +238,10 @@ window.createMaterials = function createMaterials(renderer, atmosphere) {
           diffuseColor.rgb *= 1.0 - 0.3 * joint;
           surfaceRoughness = 0.85; slope = grain * 0.15;
         }
+        if (night > 0.0) lamps = streetLight(kind, p, wide.r);
       }`,
     rough: 'roughnessFactor = surfaceRoughness;',
-    normal: 'normal = normalize((viewMatrix * vec4(slope.x, 1.0, slope.y, 0.0)).xyz);',
+    normal: 'normal = normalize((viewMatrix * vec4(slope.x, 1.0, slope.y, 0.0)).xyz);', finish: 'outgoingLight += lamps;',
     // With a low sun, streets and yards lie mostly in the shade of the houses; sand does not.
     sun: '(vKind > 0.5 && vKind < 1.5) || vGround.x < 85.0 ? 1.0 : vKind > 5.5 ? 0.85 : 0.22'
   });
@@ -255,7 +272,7 @@ window.createMaterials = function createMaterials(renderer, atmosphere) {
         vTop = normal.y;`,
       head: 'varying vec4 vFacade; varying vec2 vRoof; varying float vTop; flat varying float vSeed; flat varying vec2 vRoofSize;',
       color: far ? `
-        float surfaceRoughness = 0.95, surfaceMetal = 0.0;
+        float surfaceRoughness = 0.95, surfaceMetal = 0.0; vec3 lamps = vec3(0.0);
         if (abs(vTop) < 0.5) { // the average of the detailed version below
           float window = ${f((high[0] - low[0]) * (high[1] - low[1]))} * step(vFacade.y, vFacade.z - 1.0), shut = ${shutters ? '0.45' : '0.0'};
           float glassPart = window * (1.0 - shut);
@@ -263,8 +280,13 @@ window.createMaterials = function createMaterials(renderer, atmosphere) {
           diffuseColor.rgb = mix(mix(wallColor, vec3(0.44, 0.42, 0.37), window * shut), vec3(${f(c.r)}, ${f(c.g)}, ${f(c.b)}), glassPart);
           surfaceRoughness = mix(mix(${plaster ? '0.91' : '0.42'}, 0.6, window * shut), 0.16, glassPart);
           surfaceMetal = mix(${plaster ? '0.0' : '0.55'} * (1.0 - window), 0.85, glassPart);
+          if (night > 0.0) {                                    // groups of lit windows, big enough to be seen from far away
+            vec2 cell = vec2(vFacade.x / ${f(pitch[0] * 2.2)}, vFacade.y / ${f(pitch[1] * 2)}), blur = fwidth(cell), at = fract(cell); ivec2 id = ivec2(floor(cell)) + ivec2(int(vSeed) * 31, int(vSeed) * 17);
+            float one = step(1.0 - 0.36 * night, hash(id)) * step(0.22, at.x) * step(at.x, 0.78) * step(0.25, at.y) * step(at.y, 0.72) * 3.0, soft = smoothstep(0.35, 0.95, max(blur.x, blur.y));
+            lamps = mix(vec3(1.0, 0.63, 0.27), vec3(0.8, 0.9, 1.0), step(0.8, hash(id + 77))) * window * night * mix(one, 0.24, soft) * ${plaster ? '0.55' : '0.34'};
+          }
         } else diffuseColor.rgb *= vec3(0.75, 0.72, 0.65);` : `
-        float glassPart = 0.0, surfaceRoughness, surfaceMetal = 0.0, detail = 0.0; vec2 lean = vec2(0.0);
+        vec3 lamps = vec3(0.0); float glassPart = 0.0, surfaceRoughness, surfaceMetal = 0.0, detail = 0.0; vec2 lean = vec2(0.0);
         {
           const vec2 low = ${vec2(low)}, high = ${vec2(high)};
           float height = vFacade.z, wall = step(abs(vTop), 0.5);
@@ -307,6 +329,11 @@ window.createMaterials = function createMaterials(renderer, atmosphere) {
           diffuseColor.rgb = mix(mix(wallColor, shutter, window * shut), tint, glassPart);
           surfaceRoughness = mix(mix(surfaceRoughness, 0.6, window * shut), mix(0.16, 0.06 + 0.05 * r3, detail), glassPart);
           surfaceMetal = mix(surfaceMetal * (1.0 - window), 0.85, glassPart);
+          if (night > 0.0) {                                    // the windows are lit one after another
+            float lit = mix(0.26 * night, step(1.0 - 0.36 * night, fract(r3 * 7.31 + r1)), detail), some = mix(1.0, 0.35 + 1.1 * r2, detail);
+            vec3 warm = mix(vec3(1.0, 0.60, 0.24), r1 < 0.5 ? vec3(1.0, 0.78, 0.48) : vec3(0.74, 0.88, 1.0), detail * step(0.62, r2));
+            lamps = warm * lit * some * glassPart * (0.75 + 0.35 * inside.y) * ${plaster ? '0.95' : '0.55'};
+          }
           lean = (vec2(r2, r3) - 0.5) * ${f(tilt)} * detail * step(0.5, window);
 
           // Roof: dust, dark water stains and a clean raised edge.
@@ -318,7 +345,7 @@ window.createMaterials = function createMaterials(renderer, atmosphere) {
             vec3 roof = baseColor * mix(vec3(0.66, 0.63, 0.57), vec3(0.86, 0.82, 0.74), dust.r) * (0.94 + 0.12 * dust.b);
             roof *= 1.0 - 0.3 * smoothstep(0.6, 0.85, dust.a);
             diffuseColor.rgb = mix(roof, baseColor * 0.92, edge);
-            surfaceRoughness = 0.95; surfaceMetal = 0.0; glassPart = 0.0;
+            surfaceRoughness = 0.95; surfaceMetal = 0.0; glassPart = 0.0; lamps = vec3(0.0);
           }
         }`,
       rough: 'roughnessFactor = surfaceRoughness;',
@@ -329,6 +356,7 @@ window.createMaterials = function createMaterials(renderer, atmosphere) {
           vec2 bumps = (texture2D(grainMap, vFacade.xy / 1.9).rg * 2.0 - 1.0) * ${plaster ? '0.09' : '0.0'} * (1.0 - glassPart);
           normal = normalize(normal + (side * (lean.x + bumps.x) + up * (lean.y + bumps.y)) * step(abs(vTop), 0.5));
         }`,
+      finish: 'outgoingLight += lamps;',
       // Neighbouring houses hide the sun from the lower part of a wall.
       sun: 'abs(vTop) > 0.5 ? 1.0 : 1.0 - 0.8 * smoothstep(3.0, 9.0, vFacade.z - vFacade.y) * (1.0 - smoothstep(20.0, 26.0, vFacade.y))'
     });

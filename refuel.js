@@ -9,7 +9,7 @@ window.createRefuel = function createRefuel(parts) {
 
   // ---------- All settings ----------
   const SETTINGS = {
-    middle: [-4300, 700, -900], radius: 2900,   // the circle above the sea, metres
+    middle: [-7800, 800, -900], radius: 2600,   // the circle above the open sea, metres: never closer than 5 km to the beach
     cruise: 92,                    // m/s when nobody is near
     pace: 0.58, slowest: 40, change: 5,  // it flies at this part of the best speed of whoever comes; m/s; m/s2
     care: 3000,                    // metres: it slows down for planes that are this close
@@ -40,8 +40,8 @@ window.createRefuel = function createRefuel(parts) {
   const PIPE = {
     jet: [[0.55, 0.75, -5.6], [0.5, 0.35, -3.2]], biplane: [[1.75, 1.15, -4.6], [1.75, 1.15, -1.5]], stunt: [[1.5, 0.35, -4.2], [1.5, 0.05, -0.9]],
     airliner: [[0, 2.5, -15.4], [0, 1.5, -12.2]], fighter: [[0.75, 0.85, -8.2], [0.7, 0.4, -5]], stealth: [[0, 1.3, -6.4], [0, 0.8, -3.6]],
-    heli: [[0.75, -0.75, -7.3], [0.7, -0.7, -2.4]], gunship: [[0.75, -0.6, -7.8], [0.4, -0.5, -2.8]], tanker: [[0, 1.5, -8.6], [0, 0.7, -5.6]], unicorn: [[0, 2.35, -5.25], [0, 2.3, -5]],
-    dart: [[0.6, 0.75, -6.4], [0.36, 0.34, -3.5]], tusk: [[0.75, 1, -7.9], [0.45, 0.6, -5]], swing: [[0.75, 0.95, -9.4], [0.46, 0.56, -6]], ghost: [[0.7, 0.95, -8.3], [0.6, 0.45, -5.5]], phoenix: [[0.7, 0.9, -8.3], [0.42, 0.5, -5.3]]
+    heli: [[0.75, -0.75, -7.3], [0.7, -0.7, -2.4]], gunship: [[0.75, -0.6, -7.8], [0.4, -0.5, -2.8]], owl: [[0.75, -0.6, -7.8], [0.4, -0.5, -2.8]], storm: [[0.42, -0.72, -8], [0.42, -0.72, -6.3]], tanker: [[0, 1.5, -8.6], [0, 0.7, -5.6]], unicorn: [[0, 2.35, -5.25], [0, 2.3, -5]],
+    dart: [[0.6, 0.75, -6.4], [0.36, 0.34, -3.5]], tusk: [[0.75, 1, -7.9], [0.45, 0.6, -5]], swing: [[0.75, 0.95, -9.4], [0.46, 0.56, -6]], ghost: [[0.7, 0.95, -8.3], [0.6, 0.45, -5.5]], phoenix: [[0.7, 0.9, -8.3], [0.42, 0.5, -5.3]], falcon: [[0.7, 0.9, -8.7], [0.42, 0.5, -5.7]]
   };
   const pipe = (type) => PIPE[type] || PIPE.jet;
 

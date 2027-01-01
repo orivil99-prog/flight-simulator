@@ -70,7 +70,7 @@ window.createModels = function createModels(tools) {
     for (const [x, z, r, long] of pods) fill([[x - r, z], [x + r, z], [x + r * 0.8, z + long], [x - r * 0.8, z + long]], second);
     wings.forEach((table, k) => {
       const half = (side) => [...table.map(([x, z]) => [side * x, z]), ...[...table].reverse().map(([x, z, long]) => [side * x, z + long])];
-      for (const side of [-1, 1]) fill(half(side), k && !['jet', 'fighter', 'tusk', 'swing', 'ghost', 'phoenix'].includes(id) ? second : main);
+      for (const side of [-1, 1]) fill(half(side), k && !['jet', 'fighter', 'tusk', 'swing', 'ghost', 'phoenix', 'falcon'].includes(id) ? second : main);
       if (white || k || id === 'stealth') return;
       for (const side of [-1, 1]) { // painted tips
         const [x, z, long] = table.at(-1), [x0, z0, long0] = table.at(-2).length ? table[Math.max(0, table.length - 3)] : table[0], m = 0.75, at = (a, b) => a + (b - a) * (table.length > 2 ? 0.55 : m);
@@ -418,8 +418,87 @@ window.createModels = function createModels(tools) {
   };
 
   // The attack helicopter: narrow, two seats one above the other, weapons on short wings, a gun that turns under the nose.
-  BUILD.gunship = (group) => {
-    const { body: table, wings: [stub, tail] } = SHAPES.gunship, OLIVE = '#5b6040', DARK = '#3b4030', SAND = '#a8915f';
+  // The army helicopter of the commandos: a wide cabin with sliding doors, two engines on the roof, a long tail and wheels.
+  SHAPES.storm = {
+    colors: ['#424935', '#2a2f24'], span: 11.8, long: 14.4,
+    body: [[-4.75, 0.05, 0.05, -0.42], [-4.6, 0.42, 0.32, -0.44], [-4.15, 0.74, 0.55, -0.38], [-3.5, 0.98, 0.8, -0.18], [-2.75, 1.1, 1.0, 0], [-1.8, 1.14, 1.06, 0.05], [1.5, 1.14, 1.06, 0.05], [2.5, 0.9, 0.82, 0.2], [3.5, 0.5, 0.52, 0.4], [5.5, 0.34, 0.4, 0.5], [8.2, 0.2, 0.3, 0.62], [8.8, 0.05, 0.1, 0.7]],
+    wings: [[[0, -0.35, 1.1, 0.14], [2.4, -0.2, 0.95, 0.12], [2.5, -0.1, 0.7, 0.03]], [[0, 7.5, 1.0, 0.1], [2.0, 7.65, 0.75, 0.08], [2.08, 7.75, 0.5, 0.02]]], glass: [-3.4, 0.6, 0.8], rotor: [-0.1, 5.9]
+  };
+  BUILD.storm = (group) => {
+    const { body: table, wings: [stub, tail] } = SHAPES.storm, GREEN = '#424935', DARK = '#2a2f24', PALE = '#565d44';
+    const green = standard(GREEN, 0.82, 0.08), deep = standard(DARK, 0.8, 0.1), black = standard(0x141617, 0.75, 0.2), steel = standard(0x3f454a, 0.45, 0.85), metal = standard(0x8d9397, 0.32, 0.9), box = new THREE.BoxGeometry(1, 1, 1);
+    const worn = ({ width, shape }, long, count) => { for (let i = 0; i < count; i++) { const x = between(0, width), y = between(0, long), r = between(0.25, 0.7); shape(Array.from({ length: 14 }, (_, k) => { const a = k * Math.PI / 7; return [x + Math.cos(a) * r * (0.7 + 0.3 * Math.sin(a * 3 + i)), y + Math.sin(a) * r * 1.5]; }), i % 2 ? PALE : DARK); } };
+    body(group, table, { n: 4.2, around: 7.4, pixels: 130, base: GREEN, ease: 1 }, (s) => {
+      const { width, top, y, shape, seam, soot, scratch, color, surface, rough } = s, level = width / 4, pane = (corners) => { shape(corners, '#0c1318'); surface.fillStyle = rough(0.04, 0.85); surface.beginPath(); corners.forEach((p, i) => surface[i ? 'lineTo' : 'moveTo'](...p)); surface.fill(); seam([...corners, corners[0]], false); };
+      worn(s, 13.5, 16);
+      // The windows of the pilots: two in front, one above each, one in each door.
+      for (const side of [-1, 1]) {
+        const at = (d) => top + side * d;
+        pane([[at(0.07), y(-3.95)], [at(0.95), y(-3.85)], [at(1.0), y(-3.0)], [at(0.07), y(-2.95)]]); pane([[at(0.2), y(-2.7)], [at(0.72), y(-2.7)], [at(0.72), y(-2.15)], [at(0.2), y(-2.15)]]);
+        const e = (d) => top + side * (level - d);
+        pane([[e(-0.1), y(-3.55)], [e(0.62), y(-3.3)], [e(0.62), y(-2.35)], [e(-0.1), y(-2.35)]]);
+        // The big sliding door stands open: a dark cabin inside, and a window in the door behind it.
+        shape([[e(-0.72), y(-1.15)], [e(0.66), y(-1.15)], [e(0.66), y(0.45)], [e(-0.72), y(0.45)]], '#0b0d0c'); seam([[e(-0.74), y(-1.17)], [e(0.68), y(-1.17)], [e(0.68), y(0.47)], [e(-0.74), y(0.47)], [e(-0.74), y(-1.17)]]);
+        seam([[e(-0.74), y(0.5)], [e(0.7), y(0.5)], [e(0.7), y(2.0)], [e(-0.74), y(2.0)], [e(-0.74), y(0.5)]]); for (const z of [0.65, 1.28]) pane([[e(0.0), y(z)], [e(0.52), y(z)], [e(0.52), y(z + 0.5)], [e(0.0), y(z + 0.5)]]);
+        color.fillStyle = '#1b1f17'; color.font = 'bold 0.4px Arial'; color.textAlign = 'center'; color.save(); color.translate(e(0.1), y(5.6)); color.rotate(-side * Math.PI / 2); color.fillText('TLV 60', 0, 0.13); color.restore();
+      }
+      for (const z of [-4.2, -2.1, 2.3, 3.4, 4.6, 6, 7.3]) seam([[0, y(z)], [width, y(z)]]);
+      for (let i = 0; i < 46; i++) soot(top + between(-1.3, 1.3), y(between(1.4, 4.4)), 0.14, between(0.5, 1.5), 0.24);
+      for (let i = 0; i < 14; i++) scratch(between(0, width), y(between(-3, 3)), Math.PI / 2 + between(-0.3, 0.3), between(0.3, 0.9), 0.01);
+    });
+    // On the roof: the housing of the rotor and an engine on each side.
+    body(group, [[-1.7, 0.05, 0.05, 1.12], [-1.3, 0.46, 0.24, 1.2], [-0.2, 0.55, 0.42, 1.3], [1.5, 0.5, 0.4, 1.26], [2.9, 0.26, 0.22, 1.0], [3.5, 0.05, 0.05, 0.9]], { n: 3, around: 3.2, pixels: 110, base: GREEN, ease: 1 }, (s) => { worn(s, 5, 5); for (const v of [1, 2, 3, 4]) s.seam([[0, v], [s.width, v]]); });
+    for (const side of [-1, 1]) {
+      const engine = new THREE.Group(); engine.position.set(side * 0.72, 1.2, 0.75); group.add(engine);
+      body(engine, [[-1.3, 0.25, 0.25, 0], [-1.05, 0.33, 0.32, 0], [0.6, 0.35, 0.34, 0], [1.35, 0.25, 0.25, 0]], { n: 2.8, around: 2.2, pixels: 110, base: DARK, ease: 1 }, (s) => { for (const v of [0.4, 1.2, 2]) s.seam([[0, v], [s.width, v]]); });
+      put(engine, new THREE.CircleGeometry(0.22, 26).rotateY(Math.PI), black, 0, 0, -1.305); put(engine, new THREE.TorusGeometry(0.235, 0.035, 10, 30), steel, 0, 0, -1.3);
+      const pipe = put(engine, new THREE.CylinderGeometry(0.25, 0.2, 0.75, 20, 1, true).rotateX(Math.PI / 2), standard(0x3f3833, 0.5, 1, { side: THREE.DoubleSide }), side * 0.12, 0.02, 1.55); pipe.rotation.y = side * 0.5; put(engine, new THREE.CircleGeometry(0.19, 20), black, 0, 0, 1.34);
+    }
+    // In the open doors: a machine gun on a post, and the soldier behind it.
+    for (const side of [-1, 1]) {
+      const post = new THREE.Group(); post.position.set(side * 1.16, -0.12, -0.85); post.rotation.y = -side * 1.1; group.add(post);
+      put(post, box, black, 0, 0, 0.05).scale.set(0.12, 0.16, 0.6); put(post, new THREE.CylinderGeometry(0.035, 0.045, 0.85, 12).rotateX(Math.PI / 2), steel, 0, 0.02, -0.6); put(post, box, deep, 0.13, -0.05, 0.05).scale.set(0.16, 0.2, 0.26);
+      rod(group, [side * 1.1, -0.95, -0.85], [side * 1.16, -0.16, -0.85], 0.035, steel);
+      const man = new THREE.Group(); man.position.set(side * 0.98, 0, -0.25); group.add(man); pilot(man, 0.42, 0, 0x3a4030); put(man, new THREE.SphereGeometry(0.27, 18, 12), green, 0, -0.05, 0).scale.y = 1.35;
+      rod(group, [side * 1.17, 0.78, -1.2], [side * 1.17, 0.78, 2.0], 0.025, steel);                                        // the rail of the door
+      rod(group, [side * 1.2, -0.95, -1.1], [side * 1.2, -0.95, 0.5], 0.05, black);                                      // the step
+    }
+    // Short wings with a pod of rockets and two missiles on each.
+    wing(group, stub, { pixels: 110, base: GREEN, y: 0.3, ribs: 4 }, () => {});
+    for (const side of [-1, 1]) {
+      rod(group, [side * 1.05, -0.55, 0.1], [side * 2.0, 0.24, 0.1], 0.05, deep); put(group, box, steel, side * 1.75, 0.08, 0.1).scale.set(0.1, 0.34, 0.8);
+      const pod = new THREE.Group(); pod.position.set(side * 1.75, -0.36, 0.05); group.add(pod); put(pod, new THREE.CylinderGeometry(0.29, 0.29, 1.8, 26).rotateX(Math.PI / 2), deep); put(pod, new THREE.CylinderGeometry(0.29, 0.16, 0.28, 26).rotateX(-Math.PI / 2), steel, 0, 0, 1.04);
+      put(pod, new THREE.CircleGeometry(0.28, 26).rotateY(Math.PI), steel, 0, 0, -0.902); for (let i = 0; i < 7; i++) { const a = i * Math.PI / 3, r = i ? 0.17 : 0; put(pod, new THREE.CircleGeometry(0.06, 14).rotateY(Math.PI), black, Math.cos(a) * r, Math.sin(a) * r, -0.905); }
+      for (const dy of [0, -0.3]) { put(group, new THREE.CylinderGeometry(0.09, 0.09, 1.55, 16).rotateX(Math.PI / 2), deep, side * 2.4, -0.05 + dy, 0.1); put(group, new THREE.SphereGeometry(0.09, 16, 10), black, side * 2.4, -0.05 + dy, -0.68).scale.z = 1.5; }
+      put(group, box, steel, side * 2.4, 0.12, 0.1).scale.set(0.08, 0.3, 0.6);
+    }
+    // The tail, leaning a little, and three wheels.
+    wing(group, tail, { pixels: 110, base: DARK, y: 0.62, ribs: 3 }, () => {});
+    wing(group, [[0, 6.95, 1.5, 0.18], [1.75, 8.35, 0.85, 0.13], [1.85, 8.45, 0.55, 0.03]], { pixels: 120, base: GREEN, vertical: true, y: 0.6, ribs: 3 }, () => {});
+    const wheels = fixedWheels(group, { x: 1.45, z: -2.2, rest: 2.05, r: 0.36, wide: 0.24, color: 0x2a2f24, strut: [[0.95, -0.45, -1.7], [0.95, -0.6, -2.5]], tail: { z: 5.3, y: -1.79, r: 0.24 } });
+    rod(group, [0, -1.5, 5.2], [0, 0.2, 4.7], 0.08, green); rod(group, [0, -1.5, 5.2], [0, 0.15, 5.6], 0.05, steel);
+    rod(group, [-0.35, 0.8, -4.0], [-0.35, 1.25, -3.6], 0.03, black); rod(group, [0.42, -0.72, -4.5], [0.42, -0.72, -6.3], 0.05, deep);   // the blade above the window, and the long pipe for fuel
+    put(group, new THREE.SphereGeometry(0.2, 22, 14), black, 0, -0.86, -4.25);
+    // The gun under the nose, turned by gunship.js.
+    const ring = new THREE.Group(), cradle = new THREE.Group(); ring.position.set(0, -1.18, -3.3); group.add(ring); ring.add(cradle);
+    put(group, new THREE.CylinderGeometry(0.26, 0.2, 0.3, 24), deep, 0, -0.96, -3.3); put(ring, new THREE.CylinderGeometry(0.18, 0.18, 0.1, 22), steel, 0, 0.1, 0); for (const side of [-1, 1]) put(ring, box, steel, side * 0.16, -0.02, 0).scale.set(0.05, 0.28, 0.24);
+    put(cradle, box, black, 0, 0, 0.08).scale.set(0.22, 0.22, 0.7); for (let i = 0; i < 3; i++) put(cradle, new THREE.CylinderGeometry(0.026, 0.026, 1.35, 10).rotateX(Math.PI / 2), steel, Math.cos(i * 2.09) * 0.05, Math.sin(i * 2.09) * 0.05, -0.95); put(cradle, new THREE.CylinderGeometry(0.085, 0.085, 0.08, 16).rotateX(Math.PI / 2), black, 0, 0, -1.55);
+    // Rotors.
+    put(group, new THREE.CylinderGeometry(0.12, 0.17, 0.7, 16), metal, 0, 1.92, -0.1);
+    const spins = [];
+    const rotor = (x, h, l, flat, radius, wide, count, strong) => {
+      const holder = new THREE.Group(), turn = new THREE.Group(); holder.position.set(x, h, l); if (flat) holder.rotation.x = -Math.PI / 2; else { holder.rotation.y = Math.PI / 2; holder.rotation.z = 0; } group.add(holder); holder.add(turn);
+      put(turn, new THREE.CylinderGeometry(radius * 0.05, radius * 0.06, radius * 0.05, 20).rotateX(Math.PI / 2), steel);
+      for (let i = 0; i < count; i++) { const arm = new THREE.Group(); arm.rotation.z = i * Math.PI * 2 / count; turn.add(arm); put(arm, box, metal, 0, radius * 0.09, 0).scale.set(wide * 0.45, radius * 0.16, wide * 0.18); const blade = put(arm, box, black, 0, radius * 0.56, 0); blade.scale.set(wide, radius * 0.88, wide * 0.09); blade.rotation.y = 0.1; }
+      const disc = softDisc(holder, 0.02, radius, count, strong); spins.push((dt, speed) => { turn.rotation.z += speed * dt; disc(dt, speed); });
+    };
+    rotor(0, 2.3, -0.1, true, 5.9, 0.42, 4, 0.75); rotor(0.24, 2.2, 8.75, false, 1.2, 0.17, 4, 0.9);
+    return { gear: wheels, turret(yaw, pitch) { ring.rotation.y = yaw; cradle.rotation.x = pitch; }, spin(dt, speed) { for (const one of spins) one(dt, speed * 0.6); } };
+  };
+  SHAPES.owl = { ...SHAPES.gunship, colors: ['#23282e', '#3d4a55'] };
+  BUILD.owl = (group, gear, size) => BUILD.gunship(group, gear, size, ['#23282e', '#12161a', '#333f49']);
+  BUILD.gunship = (group, _, __, paint = ['#5b6040', '#3b4030', '#a8915f']) => {
+    const { body: table, wings: [stub, tail] } = SHAPES.gunship, [OLIVE, DARK, SAND] = paint;
     const olive = standard(OLIVE, 0.75, 0.1), deep = standard(DARK, 0.75, 0.1), black = standard(0x141617, 0.7, 0.2), steel = standard(0x41474b, 0.45, 0.85), metal = standard(0x9aa0a4, 0.32, 0.9), red = standard(0xb3271e, 0.5), pale = standard(0xc9c6b4, 0.5);
     // Soft patches of paint, the same on every part.
     const patches = ({ width, long, shape }, count, size) => {

@@ -38,6 +38,7 @@ window.createExplosion = function createExplosion(scene, atmosphere, speed, hits
   })();
 
   // ---------- The cards ----------
+  const daylight = atmosphere.uniforms.daylight;
   const geometry = new THREE.InstancedBufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
   geometry.setIndex([0, 1, 2, 0, 2, 3]);
@@ -50,7 +51,7 @@ window.createExplosion = function createExplosion(scene, atmosphere, speed, hits
     transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     uniforms: {
-      noise: { value: noise }, sun: { value: atmosphere.sunDirection }, worldDepth: speed.uniforms.depth, worldSize: speed.uniforms.screen,
+      noise: { value: noise }, sun: { value: atmosphere.sunDirection }, daylight: atmosphere.uniforms.daylight, worldDepth: speed.uniforms.depth, worldSize: speed.uniforms.screen,
       near: speed.uniforms.near, far: speed.uniforms.far
     },
     vertexShader: `
@@ -62,7 +63,7 @@ window.createExplosion = function createExplosion(scene, atmosphere, speed, hits
         vec4 p = viewMatrix * vec4(vWorld, 1.0); vFar = -p.z; gl_Position = projectionMatrix * p;
       }`,
     fragmentShader: `
-      uniform sampler2D noise, worldDepth; uniform vec2 worldSize; uniform vec3 sun; uniform float near, far;
+      uniform sampler2D noise, worldDepth; uniform vec2 worldSize; uniform vec3 sun; uniform float near, far, daylight;
       varying vec2 vAt; varying vec3 vWorld, vA, vB; varying vec4 vLook; varying float vShade, vFar;
       void main() {
         float heat = vLook.x, alpha = vLook.y, seed = vLook.z, kind = vLook.w, r = length(vAt);
@@ -75,7 +76,7 @@ window.createExplosion = function createExplosion(scene, atmosphere, speed, hits
           cover = smoothstep(1.0, 0.45, r + (0.5 - n) * 1.7) * smoothstep(1.0, 0.8, r) * alpha;
           vec3 out_ = normalize(vA * vAt.x + vB * vAt.y + cross(vA, vB) * sqrt(1.0 - r * r) + 1.0e-5);
           float light = clamp(dot(out_, sun) * 0.5 + 0.5, 0.0, 1.0) * (0.55 + 0.75 * n);
-          vec3 smoke = vShade * (vec3(3.6, 3.2, 2.7) * light * light + vec3(0.65, 0.8, 1.0));
+          vec3 smoke = daylight * vShade * (vec3(3.6, 3.2, 2.7) * light * light + vec3(0.65, 0.8, 1.0));
           float e = smoothstep(0.0, 0.85, heat * 1.7 + n - 0.95 - r * 0.25);
           color = mix(smoke, mix(vec3(1.5, 0.16, 0.012), vec3(9.0, 4.6, 1.3), e * e), smoothstep(0.0, 0.35, e));
           cover *= smoothstep(0.0, 2.5, wall - vFar) * smoothstep(0.0, 1.6, vWorld.y) * smoothstep(3.0, 9.0, vFar);
@@ -286,5 +287,5 @@ window.createExplosion = function createExplosion(scene, atmosphere, speed, hits
     pieces.instanceMatrix.needsUpdate = true;
   }
 
-  return { SETTINGS, suit, start, burst, chip, puff, blaze, clear, update, noise, get count() { return geometry.instanceCount; } };
+  return { SETTINGS, suit, start, burst, chip, puff, blaze, clear, update, noise, daylight, get count() { return geometry.instanceCount; } };
 };

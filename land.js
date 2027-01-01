@@ -46,8 +46,10 @@ window.createLand = function createLand(parts) {
   const SPOTS = {
     radar: [summit(7650, 5350, 420), summit(9950, -1500, 450), summit(11900, -4300, 450)],
     missiles: [summit(11900, -6100, 330), summit(12700, -7450, 380), summit(13800, -5450, 380), summit(14850, -6750, 420)],
-    fort: summit(13000, -1900, 700, 190)
+    fort: summit(13000, -1900, 700, 190),
+    pads: [[2500, 3750], [4500, 2500], [5500, 8000]].map(([x, z]) => { const y = Math.round(high(x, z)); flat(x - 75, x + 75, z - 75, z + 75, y, 130); return vector(x, y, z); })      // where a helicopter can land (see ops.js)
   };
+  let gentle = false;                                                // a helicopter may touch the ground at those places
 
   // ---------- The tunnel ----------
   const T = { cos: Math.cos(TUNNEL.turn), sin: Math.sin(TUNNEL.turn) };
@@ -70,7 +72,7 @@ window.createLand = function createLand(parts) {
   }
   function solidAt({ x, y, z }, margin) {
     if (Math.abs(x - TUNNEL.x) < 620 && Math.abs(z - TUNNEL.z) < 400) { const t = tube(x, y, z, margin); if (t === 1) return undefined; if (t === 2) { WALL.h = y; return WALL; } }
-    const ground = high(x, z); if (ground > 0.5 && y < ground + margin * 0.8) { GROUND.h = ground; return GROUND; }
+    const ground = high(x, z); if (ground > 0.5 && y < ground + margin * 0.8 && !(gentle && y > ground + 0.6 && SPOTS.pads.some((p) => Math.hypot(x - p.x, z - p.z) < 60))) { GROUND.h = ground; return GROUND; }
     const near = grid.get(Math.floor(x / CELL) * 10000 + Math.floor(z / CELL));
     return near && near.find((s) => { if (y > s.h + margin || y < (s.low ?? -1e9) - margin) return false; const dx = x - s.x, dz = z - s.z, cos = Math.cos(s.angle), sin = Math.sin(s.angle); return Math.abs(dx * cos - dz * sin) < s.w / 2 + margin && Math.abs(dx * sin + dz * cos) < s.d / 2 + margin; });
   }
@@ -83,6 +85,7 @@ window.createLand = function createLand(parts) {
   const fields = [place(33.8715, 35.5105), place(33.8605, 35.492)];                                                       // the pine forest, and the golf course
   function town(x, z, y = high(x, z)) {
     if (y < 1.6 || box(x, z, AIRFIELD.area, 60) || box(x, z, DEPOT.area, 40) || box(x, z, PORT.quay, 10) || Math.hypot(x - fields[0][0], z - fields[0][1]) < 520 || Math.hypot(x - fields[1][0], z - fields[1][1]) < 480) return 0;
+    if (SPOTS.pads.some((p) => Math.hypot(x - p.x, z - p.z) < 560)) return 0;        // open ground: the cars can be seen
     for (const list of [SPOTS.radar, SPOTS.missiles, [SPOTS.fort]]) for (const p of list) if (Math.hypot(x - p.x, z - p.z) < 330) return 0;     // nobody lives near the targets
     let much = 0;
     if (x < 9200 && z > -1400 && z < 7600) much = 1 - smoothstep(y, 90, 210); else if (z >= 7600 && x < 5200) much = 0.65 * (1 - smoothstep(y, 60, 170)); else if (z <= -1400) much = 0.8 * (1 - smoothstep(y, 45, 130)) * (1 - smoothstep(-z, 11200, 12600));
@@ -91,7 +94,7 @@ window.createLand = function createLand(parts) {
   }
 
   // ---------- Building all of it, once ----------
-  const group = new THREE.Group(); group.visible = false; let built = false, trees = null, lampTime = 0; const mirrored = [], chunks = [];
+  const group = new THREE.Group(); group.visible = false; let built = false, on = false, shore = null, trees = null, lampTime = 0; const mirrored = [], chunks = [];
   // For every place on the map: the nearest road, the town, sand, and paved ground.
   function paintMap() {
     const canvas = document.createElement('canvas'); canvas.width = canvas.height = MAP; const g = canvas.getContext('2d', { willReadFrequently: true }), sx = MAP / (X1 - X0), sz = MAP / (Z1 - Z0), bytes = new Uint8Array(MAP * MAP * 4), at = ([x, z]) => [(x - X0) * sx, (z - Z0) * sz];
@@ -264,7 +267,7 @@ window.createLand = function createLand(parts) {
     if (me.y - high(me.x, me.z) < 900) for (let j = Math.floor((me.z - REACH) / GAP); j * GAP < me.z + REACH; j++) for (let i = Math.floor((me.x - REACH) / GAP); i * GAP < me.x + REACH && n < PINES; i++) {
       const c = chance(i, j, 1); if (c > 0.62) continue; const x = (i + chance(i, j, 2)) * GAP, z = (j + chance(i, j, 3)) * GAP; if (Math.hypot(x - me.x, z - me.z) > REACH) continue; const y = high(x, z); if (y < 5 || y > 1500) continue;
       const forest = Math.hypot(x - fields[0][0], z - fields[0][1]) < 500 ? 1 : 0.5 + 0.5 * Math.sin(x / 410 + 2 * Math.sin(z / 530)) * Math.cos(z / 370 + Math.sin(x / 290)); if (c > forest * 0.62 || onRoad(x, z) || box(x, z, AIRFIELD.area, 20) || box(x, z, DEPOT.area) || box(x, z, PORT.quay) || (forest < 1 && town(x, z, y) > 0.35)) continue;
-      if (SPOTS.fort.distanceTo(spot.set(x, y, z)) < 230 || [...SPOTS.radar, ...SPOTS.missiles].some((p) => p.distanceTo(spot) < 75) || tube(x, y + 2, z, 0)) continue;
+      if (SPOTS.fort.distanceTo(spot.set(x, y, z)) < 230 || [...SPOTS.radar, ...SPOTS.missiles].some((p) => p.distanceTo(spot) < 75) || SPOTS.pads.some((p) => p.distanceTo(spot) < 95) || tube(x, y + 2, z, 0)) continue;
       const s = 0.75 + chance(i, j, 4) * 0.7, a = c * 40, o = n * 16, cos = Math.cos(a) * s, sin = Math.sin(a) * s; list[o] = cos; list[o + 1] = 0; list[o + 2] = -sin; list[o + 3] = 0; list[o + 4] = 0; list[o + 5] = s; list[o + 6] = 0; list[o + 7] = 0; list[o + 8] = sin; list[o + 9] = 0; list[o + 10] = cos; list[o + 11] = 0; list[o + 12] = x; list[o + 13] = y - 0.3; list[o + 14] = z; list[o + 15] = 1; n++;
     }
     trees.count = n; trees.instanceMatrix.needsUpdate = true;
@@ -276,17 +279,16 @@ window.createLand = function createLand(parts) {
   function depthMap() { const data = new Uint16Array(W * H); for (let i = 0; i < W * H; i++) data[i] = THREE.DataUtils.toHalfFloat(clamp(heights[i], -100, 2700)); const t = new THREE.DataTexture(data, W, H, THREE.RedFormat, THREE.HalfFloatType); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }
   function build() {
     if (built) return; built = true; const steel = materials.solid('land', { vertexColors: true, side: THREE.DoubleSide });
-    terrain(ground(paintMap())); houses(); known(steel); tunnel(steel); makeTrees(steel); drawChart(); water.shore = { map: depthMap(), x: X0 - STEP / 2, z: Z0 - STEP / 2, wide: W * STEP, deep: H * STEP, high };
+    terrain(ground(paintMap())); houses(); known(steel); tunnel(steel); makeTrees(steel); drawChart(); shore = { map: depthMap(), x: X0 - STEP / 2, z: Z0 - STEP / 2, wide: W * STEP, deep: H * STEP, high };
     group.matrixAutoUpdate = false; scene.add(group); group.traverse((one) => { one.updateMatrixWorld(true); one.matrixAutoUpdate = false; });
     for (const one of homes) { one.sphere = one.boundingSphere || one.geometry.boundingSphere || (one.geometry.computeBoundingSphere(), one.geometry.boundingSphere); }
   }
-  let on = false;
-  function show(yes) { if (yes) build(); if (on === yes) return; on = yes; group.visible = yes; city.visit(yes ? api : null); water.visit(yes); clouds.visit(yes ? water.shore : null, ({ x, y, z }) => tube(x, y, z, 0) === 1 && Math.abs(into(x, z)[1]) < TUNNEL.long / 2 - 60); treesAt.x = 1e9; }
+  function show(yes) { if (yes) build(); if (on === yes) return; on = yes; group.visible = yes; if (yes) water.shore = shore; city.visit(yes ? api : null); water.visit(yes); clouds.visit(yes ? shore : null, ({ x, y, z }) => tube(x, y, z, 0) === 1 && Math.abs(into(x, z)[1]) < TUNNEL.long / 2 - 60); treesAt.x = 1e9; }
   function update(camera, screenHeight, redraw) {
     const plainFrom = 3.4 * 0.8 * screenHeight / (2 * Math.tan(camera.fov * Math.PI / 360)); plant(camera.position);
     for (const mesh of homes) { const data = mesh.userData, s = mesh.sphere, far = s.center.distanceTo(camera.position) - s.radius; data.distance = far + s.radius * 0.5; if (data.near) { const m = far > plainFrom ? data.far : data.near; if (mesh.material !== m) mesh.material = m; } if (data.until) mesh.visible = far < data.until; if (redraw) mesh.castShadow = !!data.shadow && far < data.shadow; }
     for (const mesh of chunks) mesh.userData.distance = mesh.geometry.boundingSphere.center.distanceTo(camera.position) - mesh.geometry.boundingSphere.radius * 0.5;
   }
-  const api = { show, update, high, solidAt, hidden, solid, place, lines, outOf, into, tube, town, group, homes, chart, SPOTS, AIRFIELD, PORT, DEPOT, TUNNEL, box: { x: X0, z: Z0, wide: (W - 1) * STEP, deep: (H - 1) * STEP }, get on() { return on; }, get built() { return built; } };
+  const api = { sea: [[[-900, 6500], [-900, 4000], [-1000, 1500], [-900, -500], [0, -1900], [1800, -2900], [3200, -3100]], [[9500, -9500], [8800, -8000], [7600, -6000], [7000, -4500], [6200, -3400]]], set gentle(yes) { gentle = yes; }, show, update, high, solidAt, hidden, solid, place, lines, outOf, into, tube, town, group, homes, chart, SPOTS, AIRFIELD, PORT, DEPOT, TUNNEL, box: { x: X0, z: Z0, wide: (W - 1) * STEP, deep: (H - 1) * STEP }, get on() { return on; }, get built() { return built; } };
   return api;
 };
