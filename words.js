@@ -600,5 +600,7 @@ window.WORDS = [
   ['תקיפה משותפת במדבר: שישה יעדים, קניון, ובסוף בסיס טילים שצריך לעצור לפני השיגור', 'A team attack in the desert: six targets, a canyon, and at the end a missile base that must be stopped before the launch', 'Une attaque en équipe dans le désert : six cibles, un canyon, et à la fin une base de missiles à arrêter avant le lancement'],
   ['בז המדבר', 'Desert Falcon', 'Faucon du désert'],
   ['פרס: מקבלים אותו כשמשמידים את בסיס הטילים במדבר', 'Prize: you get it by destroying the missile base in the desert', 'Prix : à gagner en détruisant la base de missiles du désert'],
-  ['כנפיים שפונות קדימה: פונה חד יותר מכל מטוס, F יורה עד ארבעה טילים, וציידים רואים אותו רק מקרוב', 'Wings that point forward: it turns sharper than any plane, F fires up to four missiles, and hunters see it only from close', 'Des ailes pointées vers l’avant : il tourne plus serré que tout autre avion, F tire jusqu’à quatre missiles, et les chasseurs ne le voient que de près']
+  ['כנפיים שפונות קדימה: פונה חד יותר מכל מטוס, F יורה עד ארבעה טילים, וציידים רואים אותו רק מקרוב', 'Wings that point forward: it turns sharper than any plane, F fires up to four missiles, and hunters see it only from close', 'Des ailes pointées vers l’avant : il tourne plus serré que tout autre avion, F tire jusqu’à quatre missiles, et les chasseurs ne le voient que de près'],
+  // ---------- Who played (see count.js) ----------
+  ['השם ותוצאות הטיסות נשמרים אצל מי שבנה את המשחק.', 'The name and the results of the flights are kept by the person who made the game.', 'Le nom et les résultats des vols sont conservés par la personne qui a créé le jeu.']
 ];

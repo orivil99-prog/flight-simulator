@@ -185,7 +185,7 @@ window.createRoom = function createRoom(parts) {
     const out = state === 'out' || state === 'joining', mine = host === id;
     door.hidden = !out; inside.hidden = out; crew.hidden = out;
     if (out) { names = ''; return; }
-    bigCode.textContent = code; find('whatsapp').href = 'https://wa.me/?text=' + encodeURIComponent(TEXT.invite(code, link()));
+    bigCode.textContent = code; find('whatsapp').href = 'https://wa.me/?text=' + encodeURIComponent(TEXT.invite(code, link() + '&s=wa'));
     rows(list, (who) => [PLANES[who === id ? plane() : players.get(who).plane].name, who === host && tr`פתח את החדר`, who === id && tr`אני`].filter(Boolean).join(' · '));
     const result = state === 'lobby' ? battle().results() : null, table = find('results');
     table.hidden = !result; if (result) score(table, result);

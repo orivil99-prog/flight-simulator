@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>מי שיחק</title>
+<!-- The owner's page: who played the flight simulator. There is no secret in this file: the numbers come only after the password, which is checked in the database (see database/who-played.sql). -->
+<style>
+  :root { color-scheme: dark; --page: #0c1a26; --card: #142636; --rule: #2a4256; --ink: #f2f6f9; --soft: #a9bccb; --bar: #3f8fd0; --gold: #ffd21a; }
+  * { box-sizing: border-box; } [hidden] { display: none !important; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.5 Arial, sans-serif; }
+  main { max-width: 1060px; margin: 0 auto; padding: 22px 16px 60px; }
+  h1 { margin: 0; font-size: 26px; } h2 { margin: 0 0 12px; font-size: 17px; } p { margin: 0; } .soft { color: var(--soft); font-size: 14px; }
+  button, input, select { font: inherit; color: inherit; } :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+  button { padding: 8px 14px; border: 1px solid var(--rule); border-radius: 6px; background: var(--card); cursor: pointer; } button:hover { border-color: var(--soft); } button:disabled { opacity: .5; cursor: default; }
+  button[aria-pressed=true], button[aria-selected=true], .main { background: var(--gold); border-color: var(--gold); color: #10202e; font-weight: bold; }
+  input:not([type=checkbox]) { width: 100%; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 6px; background: #0a1620; }
+  #door { max-width: 380px; margin: 9vh auto 0; display: grid; gap: 14px; } #door label { display: grid; gap: 4px; }
+  #warning { padding: 9px 12px; border-radius: 6px; background: #a83e08; }
+  header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 18px; } header h1 { margin-inline-end: auto; }
+  section { background: var(--card); border-radius: 8px; padding: 16px 18px; } .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } #board > * + * { margin-top: 14px; }
+  #numbers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 24px; } #numbers b { display: block; font-size: 34px; line-height: 1.15; }
+  #days { display: flex; align-items: flex-end; gap: 2px; height: 150px; border-bottom: 1px solid var(--rule); direction: ltr; }
+  #days div { flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center; } #days i { width: 100%; max-width: 24px; min-height: 0; background: var(--bar); border-radius: 4px 4px 0 0; } #days div:hover, #days div:focus-visible { background: #ffffff12; }
+  #ends { display: flex; justify-content: space-between; direction: ltr; margin-top: 6px; }
+  .rows { display: grid; grid-template-columns: max-content 1fr max-content; gap: 8px 12px; align-items: center; } .rows i { height: 14px; background: var(--bar); border-radius: 4px 0 0 4px; min-width: 2px; }
+  #tip { position: fixed; z-index: 5; padding: 7px 10px; border-radius: 6px; background: #f2f6f9; color: #10202e; font-size: 14px; pointer-events: none; white-space: pre-line; }
+  [role=tablist] { display: flex; gap: 8px; } .wide { overflow-x: auto; } table { width: 100%; border-collapse: collapse; white-space: nowrap; font-variant-numeric: tabular-nums; } th { text-align: start; color: var(--soft); font-weight: normal; font-size: 14px; } th, td { padding: 8px 10px; border-bottom: 1px solid var(--rule); } td:first-child { font-weight: bold; }
+  #feed { list-style: none; margin: 0; padding: 0; } #feed li { display: flex; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--rule); } #feed time { flex: none; width: 104px; color: var(--soft); } #feed span { overflow-wrap: anywhere; }
+  #search { max-width: 260px; margin-bottom: 10px; }
+  footer { display: flex; gap: 8px; align-items: center; margin-top: 18px; }
+  @media (max-width: 720px) { #numbers { grid-template-columns: 1fr 1fr; } .pair { grid-template-columns: 1fr; } header h1 { width: 100%; } }
+</style></head>
+<body><main>
+  <form id="door" hidden>
+    <h1>מי שיחק</h1><p id="ask" class="soft"></p>
+    <p id="warning" role="alert" hidden></p>
+    <label>סיסמה <input id="one" type="password" minlength="8" maxlength="200" required></label>
+    <label id="again">שוב, לוודא שאין טעות <input id="two" type="password" maxlength="200" autocomplete="new-password"></label>
+    <button class="main" id="enter"></button>
+  </form>
+  <p id="status" role="status">טוען…</p><button id="retry" type="button" hidden>לנסות שוב</button>
+  <div id="board" hidden>
+    <header><h1>מי שיחק</h1><span id="range" role="group" aria-label="כמה ימים להראות"><button type="button" data-days="7">7 ימים</button> <button type="button" data-days="30">30 ימים</button> <button type="button" data-days="90">90 ימים</button></span><button type="button" id="fresh">לרענן</button><button type="button" id="out">יציאה</button></header>
+    <p id="empty" hidden>עוד אין נתונים לימים האלה. אחרי שמישהו ייכנס למשחק באתר, הוא יופיע כאן.</p>
+    <section id="numbers" aria-label="סיכום"></section>
+    <section><h2>כניסות לפי יום</h2><div id="days"></div><div id="ends" class="soft"></div></section>
+    <div class="pair"><section><h2>מאיפה הגיעו</h2><div class="rows" id="src"></div><p class="soft" id="dev" style="margin-top:12px"></p></section><section><h2>איפה טסו</h2><div class="rows" id="modes"></div></section></div>
+    <section><div role="tablist" style="margin-bottom:14px"><button type="button" role="tab" id="tab-players" aria-controls="players" aria-selected="true">שחקנים</button><button type="button" role="tab" id="tab-last" aria-controls="last" aria-selected="false">מה קרה לאחרונה</button></div>
+      <div id="players" role="tabpanel" aria-labelledby="tab-players"><input id="search" type="search" placeholder="חיפוש לפי שם" aria-label="חיפוש לפי שם"><div class="wide"><table><thead><tr><th>שם<th>כניסות<th>טיסות<th>דקות<th>גל הכי גבוה<th>כסף<th>מכשיר<th>הגיע דרך<th>נראה לאחרונה</tr></thead><tbody id="list"></tbody></table></div><p class="soft" id="nobody" hidden>אין שחקן בשם הזה.</p></div>
+      <div id="last" role="tabpanel" aria-labelledby="tab-last" hidden><ul id="feed"></ul></div></section>
+    <footer><label><input type="checkbox" id="mine"> לא לספור את הדפדפן הזה (הטיסות שלי)</label></footer>
+  </div>
+  <div id="tip" role="tooltip" hidden></div>
+</main>
+<script>
+'use strict';
+const API = 'https://jfrkikyxekzipihmcahv.supabase.co/rest/v1/rpc/', PUB = 'sb_publishable_dpRGYzGRcCEeGf62kWTKIA_bLU9hwhH', PLACE = 'flight-simulator-owner', SKIP = 'flight-simulator-nostat';
+const $ = (id) => document.getElementById(id), keep = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* not saved */ } } };
+// Names and errors were written by strangers: everything from the list becomes plain text.
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = (n) => Number(n || 0).toLocaleString('he-IL');
+const SRC = { direct: 'ישיר', wa: 'וואטסאפ', fb: 'פייסבוק', ig: 'אינסטגרם', google: 'גוגל', tg: 'טלגרם', mail: 'מייל', other: 'אתר אחר' }, DEV = { phone: 'טלפון', desk: 'מחשב' };
+const MODE = { city: 'תל אביב', beirut: 'ביירות', desert: 'המדבר', duel: 'קרב אוויר עם חברים', guard: 'הגנה עם חברים', attack: 'ביירות עם חברים', raid: 'המדבר עם חברים' };
+const named = (table, k) => (Object.hasOwn(table, k) ? table[k] : String(k ?? ''));
+const when = (t) => new Date(t).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+const long = (sec) => (sec < 60 ? `${Math.round(sec)} שניות` : sec < 90 ? 'דקה' : `${num(Math.round(sec / 60))} דקות`);
+let key = keep.get(PLACE), days = 30, data = null, fresh = false, turn = 0;
+
+async function rpc(name, body = {}) {
+  const r = await fetch(API + name, { method: 'POST', headers: { apikey: PUB, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(15000) });
+  if (!r.ok) { const e = new Error('http ' + r.status); e.code = r.status; throw e; }
+  const text = await r.text(); return text ? JSON.parse(text) : null;
+}
+function show(part, text = '') { $('door').hidden = part !== 'door'; $('board').hidden = part !== 'board'; $('status').textContent = text; $('status').hidden = !text; $('retry').hidden = part !== 'broken'; }
+const broken = (e) => show('broken', e.code === 404 ? 'הרשימה עוד לא הוכנה ב-Supabase. צריך להריץ שם את הקובץ who-played.sql.' : 'אין חיבור לרשימה. אם יש אינטרנט, ייתכן שהפרויקט ב-Supabase נעצר וצריך להפעיל אותו מחדש.');
+const warn = (text) => { $('warning').textContent = text; $('warning').hidden = !text; };
+
+async function load() {
+  const mine = ++turn;
+  if (!key) return door();
+  if (!data) show('wait', 'טוען…'); $('fresh').disabled = true;
+  try {
+    const d = await rpc('owner_data', { k: key, days }); if (mine !== turn) return;
+    if (!d || !d.ok) { key = null; data = null; keep.set(PLACE, null); return door('עבר זמן מאז הכניסה האחרונה. צריך להיכנס שוב.'); }
+    data = d; show('board'); draw();
+  } catch (e) { if (mine === turn) broken(e); } finally { $('fresh').disabled = false; }
+}
+async function door(text = '') {
+  show('wait', 'טוען…');
+  try { fresh = await rpc('owner_state') === 'new'; } catch (e) { return broken(e); }
+  $('ask').textContent = fresh ? 'עוד אין סיסמה. הסיסמה שתיקבע עכשיו תפתח את המסך הזה מכאן והלאה. לפחות 8 תווים. כדאי לשמור אותה במנהל סיסמאות.' : 'המסך הזה פרטי. נכנסים עם הסיסמה שנקבעה.';
+  $('again').hidden = !fresh; $('two').required = fresh; $('one').autocomplete = fresh ? 'new-password' : 'current-password'; $('enter').textContent = fresh ? 'לקבוע את הסיסמה' : 'להיכנס';
+  $('one').value = $('two').value = ''; warn(text); show('door'); $('one').focus();
+}
+$('door').addEventListener('submit', async (event) => {
+  event.preventDefault(); const pw = $('one').value;
+  if (pw.length < 8) return warn('הסיסמה צריכה להיות לפחות 8 תווים.');
+  if (fresh && pw !== $('two').value) return warn('שתי הסיסמאות לא זהות.');
+  $('enter').disabled = true; warn('');
+  try {
+    // Somebody else may have set the password while this page was open.
+    if (fresh && await rpc('owner_state') !== 'new') return door('בינתיים כבר נקבעה סיסמה. אם זה לא היית אתה, מריצים את forgot-password.sql ב-Supabase.');
+    const r = await rpc('owner_enter', { pw });
+    if (r.ok) { key = r.key; keep.set(PLACE, key); $('one').value = $('two').value = ''; return load(); }
+    warn(r.why === 'wait' ? `יותר מדי ניסיונות. אפשר לנסות שוב בעוד ${num(r.sec)} שניות.` : r.why === 'short' ? 'הסיסמה צריכה להיות לפחות 8 תווים.' : 'הסיסמה לא נכונה.');
+  } catch { warn('אין חיבור. כדאי לנסות שוב.'); } finally { $('enter').disabled = false; }
+});
+
+const rows = (list, table) => { const sum = {}; for (const { k, n } of list) { const name = named(table, k); sum[name] = (sum[name] || 0) + n; } const all = Object.entries(sum).sort((a, b) => b[1] - a[1]), most = Math.max(1, ...all.map((one) => one[1])); return all.map(([k, n]) => `<span>${esc(k)}</span><i style="width:${n / most * 100}%"></i><span>${num(n)}</span>`).join('') || '<span class="soft">עוד אין</span>'; };
+const who = (p) => p.name || `בלי שם (${String(p.who ?? '').slice(0, 4)})`;
+function draw() {
+  const t = data.totals;
+  for (const b of $('range').children) b.setAttribute('aria-pressed', String(Number(b.dataset.days) === days));
+  $('empty').hidden = !!(t.visits || t.games || t.fails);
+  $('numbers').innerHTML = [[t.visits, 'כניסות', `${num(t.first)} בפעם הראשונה`], [t.players, 'שחקנים', `${num(t.named)} כתבו שם`], [t.games, 'טיסות', `${num(t.ended)} הסתיימו`], [Math.round(t.sec / 60), 'דקות טיסה', t.fails ? `${num(t.fails)} פעמים המשחק לא עלה` : t.visits ? 'המשחק עלה אצל כולם' : '']].map(([n, a, b]) => `<div><b>${num(n)}</b>${a}<p class="soft">${b}</p></div>`).join('');
+  // Also the days when nobody came: otherwise the time line lies. The days are of Israel, like in the database.
+  const byday = new Map(data.byday.map((d) => [d.d, d])), name = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(d), end = Date.parse(name(new Date(data.now)) + 'T12:00:00Z'), list = [];
+  for (let i = days - 1; i >= 0; i--) { const d = new Date(end - i * 864e5).toISOString().slice(0, 10); list.push(byday.get(d) || { d, visits: 0, players: 0, games: 0 }); }
+  const most = Math.max(1, ...list.map((d) => d.visits)), day = (d) => d.d.slice(8) + '.' + d.d.slice(5, 7);
+  $('days').innerHTML = list.map((d) => `<div tabindex="0" data-tip="${esc(`${day(d)}\n${num(d.visits)} כניסות\n${num(d.players)} שחקנים\n${num(d.games)} טיסות`)}"><i style="height:${d.visits / most * 100}%"></i></div>`).join('');
+  $('ends').innerHTML = `<span>${day(list[0])}</span><span dir="rtl">היום הכי עמוס: ${num(Math.max(...list.map((d) => d.visits)))} כניסות</span><span>${day(list.at(-1))}</span>`;
+  $('src').innerHTML = rows(data.src, SRC); $('modes').innerHTML = rows(data.modes, MODE);
+  $('dev').textContent = data.dev.map((one) => `${num(one.n)} מ${named(DEV, one.k)}`).join(' · ');
+  people();
+  $('feed').innerHTML = data.feed.map((h) => `<li><time>${esc(when(h.at))}</time><span><b><bdi>${esc(who(h))}</bdi></b> ${said(h)}</span></li>`).join('') || '<li class="soft">עוד לא קרה כלום.</li>';
+}
+function said(h) {
+  const place = esc(named(MODE, h.mode || 'city')), extra = [h.score ? `גל ${num(h.score)}` : '', h.cash ? `רווח ${num(h.cash)}$` : ''].filter(Boolean).map((x) => ' · ' + x).join('');
+  if (h.ev === 'visit') return `${h.first ? 'כניסה ראשונה' : 'כניסה למשחק'} · ${esc(named(DEV, h.dev))} · ${esc(named(SRC, h.src))}`;
+  if (h.ev === 'start') return `המראה · ${place}`;
+  if (h.ev === 'end') return `סוף טיסה של ${long(h.sec || 0)} · ${place}${extra}`;
+  if (h.ev === 'leave') return `יציאה באמצע אחרי ${long(h.sec || 0)} · ${place}${extra}`;
+  return `המשחק לא עלה · ${esc(named(DEV, h.dev))} · <bdi>${esc(h.err)}</bdi>`;
+}
+function people() {
+  const find = $('search').value.trim().toLowerCase(), list = data.players.filter((p) => !find || who(p).toLowerCase().includes(find));
+  $('list').innerHTML = list.map((p) => `<tr><td><bdi>${esc(who(p))}</bdi><td>${num(p.visits)}<td>${num(p.games)}<td>${num(Math.round(p.sec / 60))}<td>${p.best ? num(p.best) : '–'}<td>${p.cash ? num(p.cash) + '$' : '–'}<td>${esc(named(DEV, p.dev))}<td>${esc(named(SRC, p.src))}<td>${esc(when(p.last_at))}</tr>`).join('');
+  $('nobody').hidden = !find || list.length > 0;
+}
+
+$('range').addEventListener('click', (event) => { const d = Number(event.target.dataset.days); if (d) { days = d; load(); } });
+$('fresh').addEventListener('click', load); $('retry').addEventListener('click', load); $('search').addEventListener('input', people);
+$('out').addEventListener('click', async () => { const k = key; key = data = null; turn++; keep.set(PLACE, null); try { await rpc('owner_leave', { k }); } catch { /* it ends by itself after 30 days */ } door(); });
+for (const id of ['players', 'last']) $('tab-' + id).addEventListener('click', () => { for (const one of ['players', 'last']) { $(one).hidden = one !== id; $('tab-' + one).setAttribute('aria-selected', String(one === id)); } });
+$('mine').checked = !!keep.get(SKIP); $('mine').addEventListener('change', () => keep.set(SKIP, $('mine').checked ? '1' : null));
+const tip = (event) => { const one = event.target.closest?.('[data-tip]'); $('tip').hidden = !one; if (!one) return; $('tip').textContent = one.dataset.tip; const r = one.getBoundingClientRect(), w = $('tip').offsetWidth; $('tip').style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left + r.width / 2 - w / 2)) + 'px'; $('tip').style.top = Math.max(6, r.top - $('tip').offsetHeight - 6) + 'px'; };
+document.addEventListener('pointerover', tip); document.addEventListener('focusin', tip); addEventListener('scroll', () => { $('tip').hidden = true; }, { passive: true });
+load();
+</script></body></html>

@@ -45,6 +45,7 @@
   let ops = null;                                                 // the commandos (see ops.js)
   let chances = null;                                             // targets that come and go there (see chances.js)
   let enemy = null;                                               // the attack on the enemy land (see enemy.js, which is made later)
+  let count = null;                                               // who played, for the owner (see count.js)
   const reds = createReds({ city, fewer: () => !!enemy && enemy.fewer });
 
   // ---------- Controls ----------
@@ -126,6 +127,7 @@
 
   // A new flight starts on the runway. inAir: over the sea, for tests.
   function restart(inAir = false) {
+    if (count) count.again();
     plane.position.set(-500, 300, 2200);
     plane.rotation.set(0, -0.35, 0);
     const battle = !!match() && match().on;                        // with friends everybody starts in the air (see duel.js, guard.js)
@@ -297,6 +299,10 @@
   if (net) { ops.listen(); beach.listen(); }
   const arsenal = createArsenal({ scene, city, plane, flight, landing, hangar, missiles, gunship, aim, drones, reds, threat, explosion, speed, sound, camera, radar, money, net, room, mates, duel, guard, tell: (one) => { if (match() && match().on) match().launched(one && one.id ? one : null); } }); // special weapons and jamming (see arsenal.js)
   const pause = createPause({ night, guard, enemy, bosses, threat, sound, restart: newFlight, keyboard, room });                  // Escape (see pause.js)
+  // Who played, for the owner only (see count.js). Only on the page that has it.
+  const MODES = { attack: 'attack', desert: 'raid' };
+  const counted = () => { const on = !!match() && match().on; return { air: !landing.grounded && !flight.crashed && !enemy.busy, crashed: flight.crashed, team: on, mode: on ? MODES[room.game] || room.game : !enemy.on ? 'city' : enemy.country, wave: enemy.on || (on && room.game !== 'guard') ? 0 : reds.state.wave, money: money.amount }; };
+  count = window.createCount ? createCount(counted) : null;
   const calm = {};
   function updateCamera(dt) {
     cameraRotation.slerp(flight.crashed ? crashView : fly.heli ? copter.view : plane.quaternion, 1 - Math.exp((fly.heli ? -6 : -4) * dt));
@@ -436,6 +442,7 @@
     views.draw(); night.draw();
     sound.update(dt, { flight, speed: flight.speed, fuel: landing.fuel, grounded: landing.grounded, gear: landing.gearState(), boosting: turbo.strength, held: turbo.active, shots: gun.shots, money: money.amount, aim: aim.state, inside: views.inside, boats: redsView.engines(dt, camera) });
     updateHud(now);
+    if (count) count.update(dt);
   });
 
   // For testing from the browser console.
